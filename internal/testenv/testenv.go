@@ -49,7 +49,8 @@ func New(t testing.TB, cfgYAML string) *Env {
 // WriteConfig replaces the configuration file (bumping mtime so reloads happen).
 func (e *Env) WriteConfig(cfgYAML string) {
 	e.T.Helper()
-	data := strings.ReplaceAll(cfgYAML, "{{ROOT}}", e.Root)
+	// Forward slashes keep Windows paths valid inside double-quoted YAML.
+	data := strings.ReplaceAll(cfgYAML, "{{ROOT}}", filepath.ToSlash(e.Root))
 	if err := os.WriteFile(e.Loc.ConfigFile, []byte(data), 0o600); err != nil {
 		e.T.Fatal(err)
 	}

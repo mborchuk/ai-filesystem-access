@@ -336,8 +336,13 @@ func commonDepth(a, b []pathsec.Component) int {
 }
 
 // verifySame fails closed when the opened object differs from the authorized one.
+//
+// File identity alone is not enough: filesystems such as ext4 reuse the
+// inode number of a just-deleted file, so a file replaced by a new symlink
+// can carry the same identity. The file type must match too.
 func verifySame(opened, authorized fs.FileInfo) error {
-	if authorized == nil || opened == nil || !os.SameFile(opened, authorized) {
+	if authorized == nil || opened == nil || !os.SameFile(opened, authorized) ||
+		opened.Mode().Type() != authorized.Mode().Type() {
 		return newErr(CodeConcurrent, "the file was replaced while the request was processed; retry")
 	}
 	return nil

@@ -74,6 +74,13 @@ clients:
         confirm_full_access: false  # must be true for full_access
 ```
 
+## Windows paths in YAML
+
+Inside **double quotes**, YAML treats backslashes as escapes, so
+`"C:\Users\me\Work"` fails to parse (`\U` is read as a Unicode escape). Use
+forward slashes (`"C:/Users/me/Work"`), single quotes (`'C:\Users\me\Work'`)
+or no quotes. The CLI writes valid YAML for you.
+
 ## Validation rules
 
 - `version` must be `1`; `defaults.access` must be `deny`.

@@ -51,7 +51,7 @@ func TestSaveBacksUpAndLoaderReloads(t *testing.T) {
 	d := t.TempDir()
 	p := filepath.Join(d, "config.yaml")
 	c := Default()
-	c.Clients["x"] = &Client{Enabled: true, Directories: []DirRule{{Path: "/tmp", Access: AccessReadOnly}}}
+	c.Clients["x"] = &Client{Enabled: true, Directories: []DirRule{{Path: d, Access: AccessReadOnly}}}
 	if _, err := Save(p, c, ops); err != nil {
 		t.Fatal(err)
 	}

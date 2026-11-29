@@ -28,7 +28,7 @@ lint: vet
 	@test -z "$$(gofmt -l .)" || (echo "gofmt needed:"; gofmt -l .; exit 1)
 
 vuln:
-	$(GO) run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+	$(GO) run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
 schemas:
 	UPDATE_SCHEMAS=1 $(GO) test ./tests/integration -run Snapshot -count=1

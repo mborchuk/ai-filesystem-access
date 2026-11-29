@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -47,11 +48,12 @@ func (h *harness) mustRun(args ...string) string {
 
 func TestCLILifecycle(t *testing.T) {
 	h := newHarness(t)
-	t.Setenv("HOME", h.dir) // doctor inspects platform configs under HOME: keep it synthetic
+	t.Setenv("USERPROFILE", h.dir) // Windows home
+	t.Setenv("HOME", h.dir)        // doctor inspects platform configs under HOME: keep it synthetic
 	work := filepath.Join(h.dir, "work")
 	os.MkdirAll(work, 0o755)
 	h.mustRun("init")
-	if fi, _ := os.Stat(h.cfg); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(h.cfg); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("config mode %v", fi.Mode().Perm())
 	}
 	if out, code := h.run("init"); code == 0 {
@@ -170,6 +172,7 @@ func TestSetupApplyWithBackupAndRollback(t *testing.T) {
 	h.mustRun("init")
 	home := filepath.Join(h.dir, "home")
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	kiroCfg := filepath.Join(home, ".kiro", "settings", "mcp.json")
 	os.MkdirAll(filepath.Dir(kiroCfg), 0o700)
 	orig := `{"mcpServers":{"keep":{"command":"k"}}}`
