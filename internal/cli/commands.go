@@ -12,13 +12,13 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/mborchuk/files-mcp/internal/approval"
-	"github.com/mborchuk/files-mcp/internal/audit"
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/mcpserver"
-	"github.com/mborchuk/files-mcp/internal/pathsec"
-	"github.com/mborchuk/files-mcp/internal/platform"
-	"github.com/mborchuk/files-mcp/internal/policy"
+	"github.com/mborchuk/ai-filesystem-access/internal/approval"
+	"github.com/mborchuk/ai-filesystem-access/internal/audit"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/mcpserver"
+	"github.com/mborchuk/ai-filesystem-access/internal/pathsec"
+	"github.com/mborchuk/ai-filesystem-access/internal/platform"
+	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
 // InitialConfig is written by `files-mcp init`.

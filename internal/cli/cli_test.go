@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mborchuk/files-mcp/internal/approval"
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/platform"
-	"github.com/mborchuk/files-mcp/internal/policy"
+	"github.com/mborchuk/ai-filesystem-access/internal/approval"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/platform"
+	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
 type harness struct {

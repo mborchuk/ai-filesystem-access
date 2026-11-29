@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"github.com/mborchuk/files-mcp/internal/cli"
+	"github.com/mborchuk/ai-filesystem-access/internal/cli"
 )
 
 func main() {

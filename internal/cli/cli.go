@@ -16,9 +16,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/mcpserver"
-	"github.com/mborchuk/files-mcp/internal/policy"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/mcpserver"
+	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
 // App holds I/O so commands are testable.

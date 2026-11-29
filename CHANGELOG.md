@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 — 2026-11-29
+
+- The repository is now `github.com/mborchuk/ai-filesystem-access`, and the Go
+  module path changed to match. Install with
+  `go install github.com/mborchuk/ai-filesystem-access/cmd/files-mcp@latest`.
+  The binary, its commands, configuration and state locations are unchanged
+  (`files-mcp`), so existing AI client configurations keep working.
+- `v0.1.0` declares the old module path and cannot be installed with
+  `go install` from the renamed repository; use 0.1.1 or later.
+
 ## 0.1.0 — 2026-11-29
 
 First release.

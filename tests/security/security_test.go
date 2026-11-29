@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mborchuk/files-mcp/internal/approval"
-	"github.com/mborchuk/files-mcp/internal/fsops"
-	"github.com/mborchuk/files-mcp/internal/testenv"
+	"github.com/mborchuk/ai-filesystem-access/internal/approval"
+	"github.com/mborchuk/ai-filesystem-access/internal/fsops"
+	"github.com/mborchuk/ai-filesystem-access/internal/testenv"
 )
 
 const secret = "OUTSIDE-SECRET-CONTENT"

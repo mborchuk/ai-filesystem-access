@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mborchuk/files-mcp/internal/approval"
-	"github.com/mborchuk/files-mcp/internal/audit"
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/policy"
+	"github.com/mborchuk/ai-filesystem-access/internal/approval"
+	"github.com/mborchuk/ai-filesystem-access/internal/audit"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
 // RuleView is a client-visible description of one of its own rules.

@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mborchuk/files-mcp/internal/glob"
-	"github.com/mborchuk/files-mcp/internal/pathsec"
-	"github.com/mborchuk/files-mcp/internal/policy"
+	"github.com/mborchuk/ai-filesystem-access/internal/glob"
+	"github.com/mborchuk/ai-filesystem-access/internal/pathsec"
+	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
 // walkStats summarizes a tree walk.

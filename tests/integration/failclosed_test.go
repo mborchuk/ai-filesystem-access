@@ -3,8 +3,8 @@ package integration
 import (
 	"testing"
 
-	"github.com/mborchuk/files-mcp/internal/fsops"
-	"github.com/mborchuk/files-mcp/internal/testenv"
+	"github.com/mborchuk/ai-filesystem-access/internal/fsops"
+	"github.com/mborchuk/ai-filesystem-access/internal/testenv"
 )
 
 // Every tool must fail closed (not panic, not succeed) with a broken config.

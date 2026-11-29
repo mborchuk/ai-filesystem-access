@@ -7,7 +7,7 @@ limits of what the service can guarantee.
 ## Reporting a vulnerability
 
 Please **do not open a public issue**. Report it privately through
-[GitHub private vulnerability reporting](https://github.com/mborchuk/files-mcp/security/advisories/new)
+[GitHub private vulnerability reporting](https://github.com/mborchuk/ai-filesystem-access/security/advisories/new)
 (Security tab → "Report a vulnerability"). Include the files-mcp version, OS,
 configuration (redacted) and steps to reproduce. You can expect an
 acknowledgement within a week; fixes are released as soon as practical and

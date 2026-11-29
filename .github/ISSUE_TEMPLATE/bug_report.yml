@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         **Security vulnerabilities must not be reported here.** Use
-        [private vulnerability reporting](https://github.com/mborchuk/files-mcp/security/advisories/new) instead.
+        [private vulnerability reporting](https://github.com/mborchuk/ai-filesystem-access/security/advisories/new) instead.
         Do not paste file contents, tokens or private paths you don't want public.
   - type: textarea
     id: what

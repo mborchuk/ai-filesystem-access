@@ -1,10 +1,10 @@
 # files-mcp
 
-[![ci](https://github.com/mborchuk/files-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mborchuk/files-mcp/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/mborchuk/files-mcp.svg)](https://pkg.go.dev/github.com/mborchuk/files-mcp)
+[![ci](https://github.com/mborchuk/ai-filesystem-access/actions/workflows/ci.yml/badge.svg)](https://github.com/mborchuk/ai-filesystem-access/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/mborchuk/ai-filesystem-access.svg)](https://pkg.go.dev/github.com/mborchuk/ai-filesystem-access)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Policy-controlled local filesystem access for AI assistants, over the Model
+**ai-filesystem-access** provides `files-mcp`: policy-controlled local filesystem access for AI assistants, over the Model
 Context Protocol (MCP). One filesystem engine, one authorization model, many
 AI clients — Claude Desktop, Claude Code, Kiro IDE/CLI, Codex and any other
 MCP client.
@@ -21,13 +21,13 @@ audit log. It never executes code.
 Install with Go 1.27+ (puts `files-mcp` in `$(go env GOPATH)/bin`):
 
 ```bash
-go install github.com/mborchuk/files-mcp/cmd/files-mcp@latest
+go install github.com/mborchuk/ai-filesystem-access/cmd/files-mcp@latest
 ```
 
 Or build from source:
 
 ```bash
-git clone https://github.com/mborchuk/files-mcp.git && cd files-mcp
+git clone https://github.com/mborchuk/ai-filesystem-access.git && cd ai-filesystem-access
 make build && sudo install -m 0755 bin/files-mcp /usr/local/bin/
 ```
 
@@ -240,7 +240,7 @@ user; restrict those tools in the agent's own settings. See SECURITY.md.
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Report
 vulnerabilities privately via
-[GitHub security advisories](https://github.com/mborchuk/files-mcp/security/advisories/new),
+[GitHub security advisories](https://github.com/mborchuk/ai-filesystem-access/security/advisories/new),
 not as public issues.
 
 ## Status

@@ -26,11 +26,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mborchuk/files-mcp/internal/approval"
-	"github.com/mborchuk/files-mcp/internal/audit"
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/pathsec"
-	"github.com/mborchuk/files-mcp/internal/policy"
+	"github.com/mborchuk/ai-filesystem-access/internal/approval"
+	"github.com/mborchuk/ai-filesystem-access/internal/audit"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/pathsec"
+	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
 // Error codes (in addition to policy and pathsec codes).

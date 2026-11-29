@@ -5,7 +5,7 @@ package policy
 import (
 	"slices"
 
-	"github.com/mborchuk/files-mcp/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
 )
 
 // Operation is a single authorizable filesystem capability.

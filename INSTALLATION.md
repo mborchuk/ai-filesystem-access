@@ -7,19 +7,19 @@ Requires Go 1.27+ to build (no runtime dependencies).
 Quickest:
 
 ```bash
-go install github.com/mborchuk/files-mcp/cmd/files-mcp@latest   # installs to $(go env GOPATH)/bin
+go install github.com/mborchuk/ai-filesystem-access/cmd/files-mcp@latest   # installs to $(go env GOPATH)/bin
 ```
 
 From source:
 
 ```bash
-git clone https://github.com/mborchuk/files-mcp.git && cd files-mcp
+git clone https://github.com/mborchuk/ai-filesystem-access.git && cd ai-filesystem-access
 make build                      # produces ./bin/files-mcp
 sudo install -m 0755 bin/files-mcp /usr/local/bin/files-mcp   # or any directory on PATH
 ```
 
 Cross-compile: `GOOS=linux GOARCH=amd64 make build`, `GOOS=windows GOARCH=amd64 make build`.
-Prebuilt binaries are not published; install with `go install …@v0.1.0` or build from the tag.
+Prebuilt binaries are not published; install with `go install github.com/mborchuk/ai-filesystem-access/cmd/files-mcp@v0.1.1` or build from the tag.
 
 Verify: `files-mcp version`.
 

@@ -1,4 +1,4 @@
-module github.com/mborchuk/files-mcp
+module github.com/mborchuk/ai-filesystem-access
 
 go 1.27.4
 

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mborchuk/files-mcp/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
 )
 
 func TestProfiles(t *testing.T) {

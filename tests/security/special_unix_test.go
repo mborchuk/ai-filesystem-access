@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mborchuk/files-mcp/internal/testenv"
+	"github.com/mborchuk/ai-filesystem-access/internal/testenv"
 )
 
 func TestSpecialFiles(t *testing.T) {

@@ -13,9 +13,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/mcpserver"
-	"github.com/mborchuk/files-mcp/internal/testenv"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/mcpserver"
+	"github.com/mborchuk/ai-filesystem-access/internal/testenv"
 )
 
 var expectedTools = []string{"check_access", "copy_file", "create_directory", "create_file", "delete_file", "edit_file",

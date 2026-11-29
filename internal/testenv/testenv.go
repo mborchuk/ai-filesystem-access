@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/fsops"
-	"github.com/mborchuk/files-mcp/internal/mcpserver"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/fsops"
+	"github.com/mborchuk/ai-filesystem-access/internal/mcpserver"
 )
 
 // Env is a test environment.

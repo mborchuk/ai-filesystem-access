@@ -12,11 +12,11 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/mborchuk/files-mcp/internal/fsops"
+	"github.com/mborchuk/ai-filesystem-access/internal/fsops"
 )
 
 // Version is the server version reported to MCP clients.
-var Version = "0.1.0"
+var Version = "0.1.1"
 
 // Instructions are sent to clients during initialization.
 const Instructions = `files-mcp provides policy-controlled access to the user's local filesystem.

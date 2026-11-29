@@ -9,9 +9,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/mcpserver"
-	"github.com/mborchuk/files-mcp/internal/platform"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/mcpserver"
+	"github.com/mborchuk/ai-filesystem-access/internal/platform"
 )
 
 // doctor performs read-only diagnostics. It never modifies anything.

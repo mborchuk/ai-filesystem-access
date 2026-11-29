@@ -10,7 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/mborchuk/files-mcp/internal/testenv"
+	"github.com/mborchuk/ai-filesystem-access/internal/testenv"
 )
 
 // TestStdioBinaryEndToEnd builds the real binary and drives it as an MCP

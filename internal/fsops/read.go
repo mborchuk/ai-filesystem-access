@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/mborchuk/files-mcp/internal/pathsec"
-	"github.com/mborchuk/files-mcp/internal/policy"
+	"github.com/mborchuk/ai-filesystem-access/internal/pathsec"
+	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
 // FileEntry describes one directory entry.

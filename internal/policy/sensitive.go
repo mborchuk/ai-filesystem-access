@@ -4,8 +4,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/mborchuk/files-mcp/internal/config"
-	"github.com/mborchuk/files-mcp/internal/pathsec"
+	"github.com/mborchuk/ai-filesystem-access/internal/config"
+	"github.com/mborchuk/ai-filesystem-access/internal/pathsec"
 )
 
 // DefaultSensitivePatterns are matched case-insensitively against path

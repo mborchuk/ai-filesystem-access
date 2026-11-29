@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mborchuk/files-mcp/internal/fsops"
-	"github.com/mborchuk/files-mcp/internal/testenv"
+	"github.com/mborchuk/ai-filesystem-access/internal/fsops"
+	"github.com/mborchuk/ai-filesystem-access/internal/testenv"
 )
 
 func setup(t *testing.T) *testenv.Env {
