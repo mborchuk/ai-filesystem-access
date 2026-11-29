@@ -5,6 +5,7 @@ package fsops
 import (
 	"crypto/rand"
 	"io/fs"
+	"os"
 	"syscall"
 )
 
@@ -18,5 +19,11 @@ func linkCount(fi fs.FileInfo) uint64 {
 	}
 	return 1
 }
+
+// errDirNotEmpty is the platform's "directory not empty" error.
+var errDirNotEmpty error = syscall.ENOTEMPTY
+
+// openLinkCount returns the number of hard links of an open file.
+func openLinkCount(_ *os.File, fi fs.FileInfo) uint64 { return linkCount(fi) }
 
 func randRead(b []byte) (int, error) { return rand.Read(b) }

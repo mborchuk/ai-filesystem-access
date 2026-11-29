@@ -1,0 +1,3 @@
+# Keep line endings LF on every platform (the schema snapshot test compares bytes).
+* text=auto eol=lf
+*.exe binary

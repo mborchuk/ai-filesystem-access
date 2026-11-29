@@ -299,7 +299,7 @@ func (s *Service) SearchContent(ctx context.Context, c Caller, in SearchContentI
 		}
 		defer f.Close()
 		fi, err := f.Stat()
-		if err != nil || verifySame(fi, info) != nil || !fi.Mode().IsRegular() {
+		if err != nil || verifySame(fi, info) != nil || o.checkOpened(f, fi) != nil {
 			out.FilesSkipped++
 			return false
 		}

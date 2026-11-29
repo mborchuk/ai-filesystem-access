@@ -180,7 +180,7 @@ func (o *op) openVerifiedFile(res *pathsec.Resolved, d policy.Decision) (*os.Fil
 		err = verifySame(fi, res.Info())
 	}
 	if err == nil {
-		err = o.checkRegular(fi, true)
+		err = o.checkOpened(f, fi)
 	}
 	if err != nil {
 		f.Close()

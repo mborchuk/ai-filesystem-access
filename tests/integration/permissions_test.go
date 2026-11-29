@@ -2,6 +2,7 @@ package integration
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -231,6 +232,9 @@ func TestPermissionChangesApplyToActiveSession(t *testing.T) {
 }
 
 func TestInsecureConfigPermissionsFailClosed(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("ownership/ACL checks are not implemented on Windows (SECURITY.md, known limitations)")
+	}
 	e := setup(t)
 	if err := os.Chmod(e.Loc.ConfigFile, 0o666); err != nil {
 		t.Fatal(err)

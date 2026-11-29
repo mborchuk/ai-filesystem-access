@@ -103,7 +103,7 @@ func AsError(err error) *Error {
 		return newErr(CodeConcurrent, "the path changed during the request and now leads outside the authorized directory; refused")
 	}
 	switch {
-	case errors.Is(err, syscall.ENOTEMPTY): // must precede fs.ErrExist, which also matches ENOTEMPTY
+	case errors.Is(err, syscall.ENOTEMPTY), errors.Is(err, errDirNotEmpty): // must precede fs.ErrExist, which also matches these
 		return newErr(CodeNotEmpty, "directory is not empty")
 	case errors.Is(err, fs.ErrNotExist):
 		return newErr(CodeNotFound, "path does not exist")
@@ -344,6 +344,21 @@ func verifySame(opened, authorized fs.FileInfo) error {
 	if authorized == nil || opened == nil || !os.SameFile(opened, authorized) ||
 		opened.Mode().Type() != authorized.Mode().Type() {
 		return newErr(CodeConcurrent, "the file was replaced while the request was processed; retry")
+	}
+	return nil
+}
+
+// checkOpened is checkRegular for a file that is already open. It reads the
+// hard-link count from the open handle, which is the only way to get it on
+// Windows (os.FileInfo does not carry it there).
+func (o *op) checkOpened(f *os.File, fi fs.FileInfo) error {
+	if err := o.checkRegular(fi, true); err != nil {
+		return err
+	}
+	if o.cfg.Security.HardLinks == config.HardLinksDeny {
+		if n := openLinkCount(f, fi); n > 1 {
+			return newErr(CodeHardLink, "file has %d hard links; reading or editing multiply-linked files is denied by policy (security.hard_links: deny) because another link may live outside the authorized directories", n)
+		}
 	}
 	return nil
 }

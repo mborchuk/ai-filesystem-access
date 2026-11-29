@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -20,6 +21,9 @@ func TestStdioBinaryEndToEnd(t *testing.T) {
 	}
 	e := setup(t)
 	bin := filepath.Join(t.TempDir(), "files-mcp")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	build := exec.Command("go", "build", "-o", bin, "../../cmd/files-mcp")
 	build.Stderr = os.Stderr
 	if err := build.Run(); err != nil {
