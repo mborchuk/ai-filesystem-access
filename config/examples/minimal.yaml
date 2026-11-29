@@ -1,0 +1,7 @@
+version: 1
+defaults: {access: deny}
+clients:
+  claude-desktop:
+    enabled: true
+    directories:
+      - {path: "~/Documents/notes", access: read_only}

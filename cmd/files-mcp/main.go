@@ -1,0 +1,13 @@
+// Command files-mcp is a policy-controlled filesystem MCP server and its
+// administration CLI.
+package main
+
+import (
+	"os"
+
+	"github.com/mborchuk/files-mcp/internal/cli"
+)
+
+func main() {
+	os.Exit(cli.NewApp().Run(os.Args[1:]))
+}

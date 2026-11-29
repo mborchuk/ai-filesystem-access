@@ -1,0 +1,35 @@
+# Several AI clients with independent policies.
+version: 1
+defaults: {access: deny}
+security:
+  symlinks: follow_within_scope   # repos often contain internal symlinks
+  hard_links: deny
+approvals:
+  required_for: [recursive_delete, bulk, move]
+  ttl: 30m
+limits:
+  bulk_threshold: 50
+clients:
+  claude-desktop:
+    enabled: true
+    directories:
+      - {path: "~/Work", access: read_write}
+      - {path: "~/Work/clients/contracts", access: deny}
+      - {path: "~/Documents", access: read_only}
+      - {path: "~/Downloads", access: custom, operations: [list, read, search, create_file, write]}
+      - {path: "~/.ssh", access: deny}
+  claude-code:
+    enabled: true
+    base_directory: "~/Work"
+    require_approval: [delete]
+    directories:
+      - {path: "~/Work", access: read_write}
+      - {path: "~/Work/app", access: read_write, allow_sensitive: [".env.local"]}
+  kiro:
+    enabled: true
+    directories:
+      - {path: "~/Work/project-a", access: read_write_no_delete}
+  codex:
+    enabled: true
+    directories:
+      - {path: "~/Work/project-a", access: read_only}

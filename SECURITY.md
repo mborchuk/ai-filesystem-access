@@ -1,0 +1,234 @@
+# Security
+
+files-mcp treats filesystem access as a privileged capability. This document
+is the threat model, the list of controls, and — just as important — the
+limits of what the service can guarantee.
+
+## Reporting a vulnerability
+
+Please **do not open a public issue**. Report it privately through
+[GitHub private vulnerability reporting](https://github.com/mborchuk/files-mcp/security/advisories/new)
+(Security tab → "Report a vulnerability"). Include the files-mcp version, OS,
+configuration (redacted) and steps to reproduce. You can expect an
+acknowledgement within a week; fixes are released as soon as practical and
+credited in the advisory unless you prefer otherwise.
+
+Supported versions: only the latest release (currently pre-release 0.1.x)
+receives security fixes.
+
+## Assets
+
+- Contents and metadata of the user's files.
+- Credentials and secrets on disk (SSH/GPG keys, cloud credentials, `.env`,
+  browser profiles, password stores).
+- files-mcp's own configuration (the policy), audit log and approval store.
+
+## Trust boundaries and threat model
+
+| Actor | Trusted? | Assumed capabilities |
+|---|---|---|
+| Local OS user / administrator | Yes | Owns the configuration; approves requests in a terminal |
+| AI host application (Claude Desktop, Kiro, …) | Partially | Launches the server with a fixed `--client` id; relays tool calls |
+| AI model / agent using the tools | **No** | Can send arbitrary tool calls and arguments, including malicious paths, crafted content, fake approval ids, prompt-injected instructions |
+| Other local processes of the same user | Out of scope | Could edit the config or files directly (same OS privileges) |
+| Other OS users | No | Must not be able to alter the policy |
+| Network attackers | No | Must not reach the service |
+
+The service is designed to be safe against a **malicious or compromised AI
+client** that can only interact through MCP.
+
+## Controls
+
+### Default deny and central authorization
+- No rule ⇒ deny. `defaults.access` must be `deny` (validation enforces it).
+- Every operation is authorized in `internal/policy`; the MCP layer has no
+  file access of its own. Each tool call is authorized independently, and
+  multi-path operations (copy/move/rename) authorize source and destination.
+- Unknown or disabled clients are denied. Client identity comes from the
+  launch flag (stdio) or a bearer token (HTTP) — never from tool arguments.
+
+### Path handling (traversal, aliasing)
+- Inputs are rejected if empty, longer than `limits.max_path_length`, not
+  valid UTF-8, or containing NUL, control or bidirectional-override
+  characters.
+- On Windows, UNC and device paths (`\\server\share`, `\\?\`, `\\.\`),
+  drive-relative paths, alternate data streams (`:`), trailing dots/spaces,
+  reserved device names (`CON`, `NUL`, `COM1`…) and 8.3 short-name aliases
+  (`PROGRA~1`) are rejected before any filesystem access.
+- Percent-encoding is never decoded: `%2e%2e` is a literal file name.
+- Paths are resolved physically component by component; `..` is applied to
+  the real parent. Authorization is never based on string prefixes
+  (`/home/u/work-evil` is not inside `/home/u/work`; tested).
+- Rules are matched by **file identity** (device+inode / volume+file index)
+  whenever the rule directory exists, which defeats case-insensitive aliases
+  (`Secret` vs `SECRET`), Unicode normalization aliases (NFC vs NFD on APFS)
+  and symlinked aliases. For rule paths that do not exist yet, names are
+  compared after NFC normalization; deny rules additionally fold case on
+  macOS/Windows (over-matching a deny is safe; allow rules are never folded).
+
+### Symlinks, hard links and reparse points
+- `security.symlinks: deny` (default): any path that *traverses* a symlink
+  located inside one of the client's configured directories is refused.
+  Symlinks *above* the configured directories (e.g. macOS `/tmp → /private/tmp`)
+  are followed because they are administrator-controlled.
+- `follow_within_scope`: links are followed, and the **final real path** must
+  itself be authorized; links located under a deny rule are never followed.
+- Tree walks (search, recursive delete, directory move checks) never follow
+  symlinks. Deleting/moving/renaming a symlink acts on the link itself.
+- `security.hard_links: deny` (default): reading or editing a regular file
+  with more than one hard link is refused, because another link may live in a
+  denied location. Writes always replace files via atomic rename, so writing
+  to a hard link never modifies the shared inode (tested).
+- Windows junctions and other reparse points are never traversed (fail closed).
+
+### TOCTOU (time-of-check/time-of-use)
+- After authorization, all operations run inside an `os.Root` opened at the
+  governing rule directory and verified by identity. `os.Root` performs
+  descriptor-relative, symlink-checked traversal, so a component swapped for a
+  symlink after the check cannot lead outside that directory.
+- Inside the root, the opened object's identity (`fstat`) must match the
+  authorized identity; parents of created/replaced files are verified the
+  same way; recursive deletes re-verify each entry before unlinking it.
+  Mismatches fail with `CONCURRENT_MODIFICATION`.
+- Tests simulate the race deterministically with a hook that swaps files and
+  directories for symlinks between check and use (`internal/fsops/toctou_test.go`).
+
+### Sensitive files
+- A built-in pattern list (see `internal/policy/sensitive.go`) covers `.ssh`,
+  `.aws`, `.gnupg`, `.kube`, `.docker`, `.azure`, gcloud/gh config, `.env`,
+  `.env.*`, `*.env`, private keys (`id_*`, `*.pem`, `*.key`, `*.p12`, …),
+  credential files (`.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`,
+  `credentials*`, `*.tfstate`, …), password stores, browser profile databases
+  and OS credential stores. Patterns match path components
+  case-insensitively, anywhere in the real path.
+- Leaf exceptions: `.env.example`, `.env.sample`, `.env.template`,
+  `.env.dist`, `.env.defaults`, `*.pub` (a `.pub` inside `.ssh` stays
+  protected by `.ssh`).
+- **Policy for explicit grants:** a broad allow (even `full_access`) never
+  implies sensitive access. A rule must list the pattern in `allow_sensitive`.
+  Wildcard grants (`*`) are ignored.
+- Sensitive content cannot be laundered: copying, moving or renaming a
+  sensitive file is only allowed to a destination covered by the same pattern
+  and explicitly granted there.
+- Content search skips sensitive files; listings mark them `restricted`.
+
+### Hard boundaries
+- The configuration directory and the state directory (audit log, approvals)
+  are denied for every client, operation and profile, including
+  `full_access`. Moving or recursively deleting any ancestor of them is
+  refused.
+
+### Destructive operations
+- `create_file` never overwrites; `move_file`/`rename_file` never overwrite
+  (no-clobber via `link(2)` + `unlink(2)` for files).
+- `write_file`/`edit_file` support optimistic concurrency (`expected_sha256`)
+  and re-check the target immediately before the atomic rename.
+- Recursive delete and directory moves first enumerate the whole tree and
+  require permission on every entry; directories containing other rule
+  locations, sensitive files or protected locations are refused as a whole.
+  The configured rule directories themselves cannot be deleted or moved.
+- Approval triggers (`delete`, `recursive_delete`, `overwrite`, `move`,
+  `bulk`) can be required globally, per client and per rule.
+
+### Approvals
+- The AI can only create a pending request. The human approves it with
+  `files-mcp approvals approve <id>`, which **requires an interactive
+  terminal** and an explicit `yes`; there is no bypass flag.
+- An approval is bound (SHA-256) to the client, operation, resolved paths and
+  parameters (e.g. content hash, entry count), expires after `approvals.ttl`,
+  and is consumed atomically exactly once. AI-supplied strings such as
+  "yes"/"approved" or fabricated ids are rejected (tested).
+- The approval store is inside a hard boundary.
+
+### No code execution
+- There is no tool that executes programs, shells, scripts or subprocesses,
+  and `chmod` is not exposed. `execute` is not an operation in the model.
+
+### Resource limits
+- Read/write/hash/search-file size limits, multi-read count, list/search
+  result limits, depth and visited-entry limits, a per-request timeout, and
+  RE2 regular expressions (linear time, no catastrophic backtracking).
+- FIFOs, sockets and devices are refused before opening; reads open with
+  `O_NONBLOCK` so a FIFO swapped in after validation cannot hang the server.
+
+### Configuration integrity
+- Strict YAML parsing: unknown keys are errors (a typo can't silently weaken
+  a policy). `full_access` requires `confirm_full_access: true`; duplicate
+  rules for the same directory are errors.
+- On Unix the server refuses configuration files or directories that are
+  writable by group/others or not owned by the current user.
+- CLI changes are validated, backed up and written atomically. Privilege-
+  increasing CLI commands require interactive confirmation.
+
+### Transport security
+- stdio is the default and is not network-reachable.
+- HTTP listens only on loopback addresses (non-loopback is refused), requires
+  a per-client bearer token (stored only as SHA-256), validates `Host` and
+  `Origin` headers against DNS rebinding, is stateless (every request is
+  authenticated; no session can be shared across clients) and limits body
+  size and timeouts.
+
+### Audit
+- One JSON event per request with client, session, request id, tool,
+  operation, requested/resolved/destination path, decision, code, reason,
+  result, error category, duration, byte/entry counts and approval id. No
+  contents, tokens or secrets; free-text fields are sanitized and truncated.
+- Files are created `0600` inside a hard boundary; rotation and retention are
+  configurable.
+
+## Known limitations (read these)
+
+1. **Agents with their own shell or file tools are not constrained by
+   files-mcp.** Claude Code, Codex, Kiro and similar agents can run shell
+   commands or use built-in file tools as the same OS user. Such an agent
+   could read files directly or edit the files-mcp configuration. files-mcp
+   only governs access *through MCP*. Use the host's own permission system
+   (sandboxing, deny rules for its built-in file/shell tools, and denying
+   access to the files-mcp config directory) in addition to files-mcp. The
+   interactive-terminal requirement for approvals and grants raises the bar
+   but cannot stop a same-user agent that controls a pseudo-terminal.
+2. **Data that the AI has legitimately read can be written elsewhere.**
+   files-mcp prevents copying/moving sensitive files to unprotected names, but
+   cannot track data flowing through the model (e.g. read a granted `.env`
+   and `write_file` its contents into `notes.txt`). Treat `allow_sensitive`
+   as "the model will know these secrets".
+3. **Same-user local processes** can modify files between operations; the
+   identity checks detect replacement but cannot prevent a process from
+   changing data you later read.
+4. **Windows:** configuration ownership/ACL checks are not implemented (only
+   Unix permission bits are checked); hard-link counts are not available, so
+   `hard_links: deny` is not enforced on Windows; junctions are refused rather
+   than resolved. Windows behaviour is covered by cross-compilation, unit
+   tests of the Windows path validator, and `os.Root`'s Windows
+   implementation, but **the test suite has not been run on Windows** yet.
+5. **Linux:** `os.Root` does not prevent crossing mount points or bind mounts
+   inside an authorized directory, and does not block `/proc`-style special
+   files if you authorize such trees. Do not authorize `/proc`, `/sys` or
+   `/dev`.
+6. **Residual race windows:** (a) for `write_file` with `expected_sha256`,
+   between the final identity/mtime re-check and the rename (microseconds);
+   (b) directory moves and moves on filesystems without hard-link support use
+   check-then-rename, so a destination created concurrently could be
+   replaced; (c) a crash can leave a `.files-mcp-*.tmp` file in an authorized
+   directory.
+7. **stdio payload size:** the JSON-RPC message is decoded by the SDK before
+   size limits are applied, so very large stdio messages consume memory
+   before being rejected (HTTP enforces a body limit).
+8. **Symlink metadata:** `get_file_info` on a symlink reports its target
+   string even if the target is outside the authorized tree (the target is
+   not accessed).
+9. **Name-based sensitive matching** can over-block (e.g. Keynote `*.key`
+   files) — add `sensitive.exceptions` — and can't recognize secrets in files
+   with innocuous names.
+10. **No remote/multi-user deployment.** ChatGPT web connectors require a
+    public HTTPS endpoint; files-mcp deliberately does not offer one.
+
+## Security testing
+
+`make test` runs `tests/security` (traversal, prefix confusion, encoded and
+Unicode/case aliases, absolute/relative/nested symlink escapes, symlink
+policy, hard links, special files, sensitive files and laundering, hard
+boundaries, unauthorized copy/move, recursive and bulk delete safeguards,
+approval forgery/reuse/mismatch, concurrent modification, limits, audit
+content) and `internal/fsops/toctou_test.go` (deterministic race
+simulation). All tests use temporary directories with synthetic files.

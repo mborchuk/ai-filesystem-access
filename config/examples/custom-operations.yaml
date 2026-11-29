@@ -1,0 +1,9 @@
+# An "inbox" the assistant may drop new files into but never read back or change.
+version: 1
+defaults: {access: deny}
+clients:
+  generic:
+    enabled: true
+    directories:
+      - {path: "~/Inbox", access: custom, operations: [list, create_file, create_directory]}
+      - {path: "~/Work/reports", access: custom, operations: [list, read, search, metadata, edit]}

@@ -1,0 +1,43 @@
+name: Platform compatibility report
+description: Report that files-mcp works (or doesn't) with an AI client or OS
+labels: [platform]
+body:
+  - type: input
+    id: platform
+    attributes:
+      label: AI client / platform and exact version
+      placeholder: e.g. Claude Desktop 1.4.0 on macOS 15
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: files-mcp version
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options: [stdio, Streamable HTTP (loopback)]
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What you verified
+      options:
+        - label: The client connected and listed the tools
+        - label: An allowed read worked
+        - label: A path outside the rules was denied
+        - label: A write worked only where the profile allows it
+        - label: The calls appear in `files-mcp audit list`
+  - type: textarea
+    id: config
+    attributes:
+      label: Client configuration used (redacted)
+      render: json
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes or problems

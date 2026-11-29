@@ -1,0 +1,50 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security vulnerabilities must not be reported here.** Use
+        [private vulnerability reporting](https://github.com/mborchuk/files-mcp/security/advisories/new) instead.
+        Do not paste file contents, tokens or private paths you don't want public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal configuration (redact paths/tokens) and the tool call or CLI command.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output
+      description: The structured error (code/message), `files-mcp doctor` output, or relevant audit events.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: files-mcp version
+      placeholder: files-mcp version
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Linux, Windows, Other]
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: AI client and version
+      placeholder: e.g. Claude Desktop 1.x, Kiro CLI 3.7.1, Codex CLI 0.136.0

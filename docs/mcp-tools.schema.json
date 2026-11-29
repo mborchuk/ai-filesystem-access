@@ -1,0 +1,1563 @@
+[
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Check access"
+    },
+    "description": "Dry-run authorization: report whether an operation on a path would be allowed, which rule governs it, and why it would be denied. Makes no changes.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "description": "operation to check (list, read, search, metadata, create_file, create_directory, write, edit, copy, move, rename, delete); omit to list all allowed operations",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "check_access",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "allowed_operations": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "approval_may_be_required_for": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "governing_rule": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "resolved_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "resolved_path",
+        "exists",
+        "allowed",
+        "code",
+        "reason",
+        "allowed_operations"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Copy file"
+    },
+    "description": "Copy a regular file (requires 'read' on the source and 'copy' on the destination; 'write' too when overwrite=true). Never copies from locations the client cannot read; sensitive files can only be copied to equally protected names.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "create_parents": {
+          "type": "boolean"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "overwrite": {
+          "description": "replace an existing destination file (requires write permission on it)",
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "name": "copy_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes_written": {
+          "type": "integer"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "hash of the new content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "created"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create directory"
+    },
+    "description": "Create a directory (requires 'create_directory'). With parents=true, creates missing parents and succeeds if it already exists.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "parents": {
+          "description": "create missing parents and succeed if the directory already exists",
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "create_directory",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes_written": {
+          "type": "integer"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "hash of the new content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "created"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create file"
+    },
+    "description": "Create a new file with the given content (requires 'create_file'; 'create_directory' for create_parents). Fails with ALREADY_EXISTS rather than overwrite.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "create_parents": {
+          "description": "create missing parent directories (requires create_directory permission)",
+          "type": "boolean"
+        },
+        "encoding": {
+          "description": "'text' (default) or 'base64'",
+          "type": "string"
+        },
+        "path": {
+          "description": "new file path; fails if it already exists",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "name": "create_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes_written": {
+          "type": "integer"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "hash of the new content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "created"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Delete"
+    },
+    "description": "Delete a file, symlink (the link itself) or empty directory; with recursive=true, a directory tree (requires 'delete' on every entry). Configured rule directories cannot be deleted. Recursive and bulk deletes normally require user approval.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "path": {
+          "description": "file, symlink or directory to delete; a final symlink is removed itself, never its target",
+          "type": "string"
+        },
+        "recursive": {
+          "description": "delete a non-empty directory and everything in it",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "delete_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted": {
+          "description": "number of entries removed",
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "deleted"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Edit file"
+    },
+    "description": "Apply exact text replacements to a UTF-8 file atomically (requires 'edit'). Each old_text must match exactly once unless replace_all is set; otherwise nothing is changed. Supports dry_run and expected_sha256. Returns a compact diff.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "description": "validate and report without writing",
+          "type": "boolean"
+        },
+        "edits": {
+          "description": "applied in order",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "new_text": {
+                "type": "string"
+              },
+              "old_text": {
+                "description": "exact text to find (must occur exactly once unless replace_all)",
+                "type": "string"
+              },
+              "replace_all": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "old_text",
+              "new_text"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "expected_sha256": {
+          "description": "reject the edit if the file's current SHA-256 differs",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "edits"
+      ],
+      "type": "object"
+    },
+    "name": "edit_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "diff": {
+          "description": "compact line diff of the change (truncated)",
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "new_sha256": {
+          "type": "string"
+        },
+        "old_sha256": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "replacements": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "replacements",
+        "old_sha256",
+        "new_sha256",
+        "dry_run"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "My audit summary"
+    },
+    "description": "Summarize this client's own recent audit events (counts by operation and decision, recent denials).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hours": {
+          "description": "look-back window in hours (default 24, max 720)",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_audit_summary",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by_decision": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "by_operation": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "client": {
+          "type": "string"
+        },
+        "recent_denials": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "tool": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "time",
+              "tool",
+              "path",
+              "code"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "since": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "client",
+        "since",
+        "total",
+        "by_operation",
+        "by_decision",
+        "recent_denials"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Get file hash"
+    },
+    "description": "Compute the SHA-256 of a file (requires 'read'). Use it with expected_sha256 to detect concurrent modifications.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "file to hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "get_file_hash",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "modified": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "algorithm",
+        "hash",
+        "size",
+        "modified"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Get file info"
+    },
+    "description": "Return metadata for a file or directory (requires 'metadata'): type, size, mode, modification time, hard-link count, symlink target, and the operations this client may perform on it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "file or directory; a final symbolic link is described itself, not followed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "get_file_info",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_operations": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "hard_links": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "modified": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sensitive_matches": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "size": {
+          "type": "integer"
+        },
+        "symlink_target": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "type",
+        "size",
+        "mode",
+        "modified",
+        "allowed_operations"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Get my permissions"
+    },
+    "description": "Describe this client's own effective permissions: configured directories, profiles, allowed operations, approval requirements, symlink/hard-link policy, sensitive patterns and limits. Other clients' settings are never shown.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "get_permissions",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "base_directory": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string"
+        },
+        "default_access": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hard_links": {
+          "type": "string"
+        },
+        "limits": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "permission_requests_enabled": {
+          "type": "boolean"
+        },
+        "rule_precedence": {
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "access": {
+                "type": "string"
+              },
+              "allow_sensitive": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "exists": {
+                "type": "boolean"
+              },
+              "operations": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "require_approval_for": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "resolved_path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "resolved_path",
+              "exists",
+              "access",
+              "operations"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "sensitive_patterns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "symlinks": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "client",
+        "enabled",
+        "default_access",
+        "rules",
+        "rule_precedence",
+        "symlinks",
+        "hard_links",
+        "sensitive_patterns",
+        "limits",
+        "permission_requests_enabled",
+        "notes"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List directory"
+    },
+    "description": "List the entries of a directory (requires 'list'). Entries the client may not access are shown with restricted=true and no details. Symbolic links are reported, not followed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "max_entries": {
+          "description": "maximum entries to return (capped by server limits)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "absolute directory path (or ~/..., or relative to the client's base directory)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "list_directory",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "modified": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "restricted": {
+                "description": "true when this client may not access the entry (denied rule, sensitive file or hard boundary); details are withheld",
+                "type": "boolean"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "type": {
+                "description": "file, directory, symlink or other",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "path",
+              "type"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "entries",
+        "total",
+        "truncated"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Move file or directory"
+    },
+    "description": "Move a file or directory to a new path (requires 'move' on source and destination, plus create permission at the destination). Never overwrites. Directories containing separately-governed or non-movable entries are refused. May require user approval.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "destination": {
+          "description": "new path; must not exist (moves never overwrite)",
+          "type": "string"
+        },
+        "source": {
+          "description": "file or directory to move; a final symlink is moved itself",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "name": "move_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "type": "string"
+        },
+        "entries": {
+          "description": "number of entries moved (1 for a file)",
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "destination",
+        "entries"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Read file"
+    },
+    "description": "Read a regular file (requires 'read'). Returns UTF-8 text, or base64 with encoding='base64'. Supports byte ranges (offset/length) and line ranges (start_line/line_count). Returns the file's sha256 when the whole file is read; pass it as expected_sha256 when writing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "encoding": {
+          "description": "'text' (default, UTF-8 required) or 'base64' for binary files",
+          "type": "string"
+        },
+        "length": {
+          "description": "maximum bytes to read (byte-range mode)",
+          "type": "integer"
+        },
+        "line_count": {
+          "description": "number of lines to return (line mode)",
+          "type": "integer"
+        },
+        "offset": {
+          "description": "byte offset to start reading (byte-range mode)",
+          "type": "integer"
+        },
+        "path": {
+          "description": "file to read",
+          "type": "string"
+        },
+        "start_line": {
+          "description": "1-based first line to return (line mode, text only)",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "read_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes_read": {
+          "type": "integer"
+        },
+        "content": {
+          "type": "string"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "modified": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "hash of the whole file (present when the whole file was read); pass it as expected_sha256 to write_file/edit_file",
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "start_line": {
+          "type": "integer"
+        },
+        "total_lines": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "content",
+        "encoding",
+        "size",
+        "offset",
+        "bytes_read",
+        "truncated",
+        "modified"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Read multiple files"
+    },
+    "description": "Read several files in one call; each path is authorized independently and failures are reported per file.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "encoding": {
+          "description": "'text' (default) or 'base64'",
+          "type": "string"
+        },
+        "paths": {
+          "description": "files to read (each is authorized independently)",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "type": "object"
+    },
+    "name": "read_multiple_files",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "results": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "error": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "file": {
+                "additionalProperties": false,
+                "properties": {
+                  "bytes_read": {
+                    "type": "integer"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "encoding": {
+                    "type": "string"
+                  },
+                  "modified": {
+                    "type": "string"
+                  },
+                  "offset": {
+                    "type": "integer"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "description": "hash of the whole file (present when the whole file was read); pass it as expected_sha256 to write_file/edit_file",
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer"
+                  },
+                  "start_line": {
+                    "type": "integer"
+                  },
+                  "total_lines": {
+                    "type": "integer"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "path",
+                  "content",
+                  "encoding",
+                  "size",
+                  "offset",
+                  "bytes_read",
+                  "truncated",
+                  "modified"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "results"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Rename"
+    },
+    "description": "Rename a file or directory within its current directory (requires 'rename'). Never overwrites.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "new_name": {
+          "description": "new base name (no path separators); the entry stays in the same directory",
+          "type": "string"
+        },
+        "path": {
+          "description": "file or directory to rename",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "new_name"
+      ],
+      "type": "object"
+    },
+    "name": "rename_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "type": "string"
+        },
+        "entries": {
+          "description": "number of entries moved (1 for a file)",
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "destination",
+        "entries"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Request more access"
+    },
+    "description": "Ask the user for additional access to a directory. This only records a request; nothing changes until the user approves it in a terminal with `files-mcp approvals approve \u003cid\u003e`.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "description": "requested profile: read_only, read_write_no_delete or read_write",
+          "type": "string"
+        },
+        "path": {
+          "description": "directory the client needs access to",
+          "type": "string"
+        },
+        "reason": {
+          "description": "short justification shown to the user (max 500 characters)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "access",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "name": "request_permission",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "expires": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "status",
+        "expires",
+        "message"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Search file contents"
+    },
+    "description": "Search text file contents for a literal string or RE2 regular expression (requires 'search' and 'read' on each file). Skips binary, oversized and sensitive files. Returns matching lines with line/column numbers.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "case_insensitive": {
+          "type": "boolean"
+        },
+        "exclude": {
+          "description": "skip files/directories matching these globs",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "include": {
+          "description": "only search files matching these globs (e.g. *.go)",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "max_depth": {
+          "type": "integer"
+        },
+        "max_results": {
+          "type": "integer"
+        },
+        "path": {
+          "description": "directory (searched recursively) or single file",
+          "type": "string"
+        },
+        "query": {
+          "description": "literal text, or an RE2 regular expression when regex is true",
+          "type": "string"
+        },
+        "regex": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search_content",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "files_searched": {
+          "type": "integer"
+        },
+        "files_skipped": {
+          "description": "binary, oversized, special or concurrently-modified files",
+          "type": "integer"
+        },
+        "matches": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "column": {
+                "type": "integer"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "path": {
+                "type": "string"
+              },
+              "text": {
+                "description": "the matching line, truncated to 300 characters",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "line",
+              "column",
+              "text"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "root": {
+          "type": "string"
+        },
+        "stats": {
+          "additionalProperties": false,
+          "properties": {
+            "skipped_denied": {
+              "type": "integer"
+            },
+            "skipped_symlinks": {
+              "type": "integer"
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "truncated_by": {
+              "type": "string"
+            },
+            "visited": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "visited",
+            "skipped_denied",
+            "skipped_symlinks",
+            "truncated"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "root",
+        "matches",
+        "files_searched",
+        "files_skipped",
+        "stats"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Search files by name"
+    },
+    "description": "Recursively find files whose name (or relative path, if the pattern contains '/') matches a glob (requires 'search'). Does not follow symlinks; skips entries the client may not access; bounded by result, depth, entry and time limits.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "case_insensitive": {
+          "type": "boolean"
+        },
+        "exclude": {
+          "description": "glob patterns to exclude (e.g. node_modules, .git)",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "include_directories": {
+          "description": "also return matching directories",
+          "type": "boolean"
+        },
+        "max_depth": {
+          "type": "integer"
+        },
+        "max_results": {
+          "type": "integer"
+        },
+        "path": {
+          "description": "directory to search recursively",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "glob matched against the file name, or against the relative path when it contains '/'; supports *, ?, [...] and **",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "pattern"
+      ],
+      "type": "object"
+    },
+    "name": "search_files",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "matches": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "modified": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "restricted": {
+                "description": "true when this client may not access the entry (denied rule, sensitive file or hard boundary); details are withheld",
+                "type": "boolean"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "type": {
+                "description": "file, directory, symlink or other",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "path",
+              "type"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "root": {
+          "type": "string"
+        },
+        "stats": {
+          "additionalProperties": false,
+          "properties": {
+            "skipped_denied": {
+              "type": "integer"
+            },
+            "skipped_symlinks": {
+              "type": "integer"
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "truncated_by": {
+              "type": "string"
+            },
+            "visited": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "visited",
+            "skipped_denied",
+            "skipped_symlinks",
+            "truncated"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "root",
+        "matches",
+        "stats"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Write file"
+    },
+    "description": "Create a file or atomically replace an existing file's entire content (requires 'write' for existing files, 'create_file' for new ones). Provide expected_sha256 to reject the write if the file changed. Overwrites may require user approval.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "description": "id of a request the user approved via 'files-mcp approvals approve'",
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "create_parents": {
+          "type": "boolean"
+        },
+        "encoding": {
+          "description": "'text' (default) or 'base64'",
+          "type": "string"
+        },
+        "expected_sha256": {
+          "description": "if set, the existing file must have this SHA-256 (from read_file/get_file_hash) or the write is rejected",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "name": "write_file",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes_written": {
+          "type": "integer"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "description": "hash of the new content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "created"
+      ],
+      "type": "object"
+    }
+  }
+]

@@ -1,0 +1,12 @@
+# Explicit broad access. Sensitive files, files-mcp's own state and OS
+# permissions still apply; deny carve-outs win.
+version: 1
+defaults: {access: deny}
+approvals: {required_for: [delete, recursive_delete, overwrite, move, bulk]}
+clients:
+  claude-desktop:
+    enabled: true
+    directories:
+      - {path: "~", access: full_access, confirm_full_access: true}
+      - {path: "~/Library", access: deny}
+      - {path: "~/Pictures/private", access: deny}

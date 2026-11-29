@@ -1,0 +1,405 @@
+// Package fsops is the filesystem engine. It is vendor- and
+// transport-independent: MCP tools, the CLI and tests all call the same
+// Service methods, and every method authorizes through the policy engine
+// before touching the filesystem.
+//
+// Safety model for each operation:
+//  1. Resolve the requested path physically (pathsec.Resolve).
+//  2. Authorize the operation on the *real* path (policy.Snapshot.Decide).
+//  3. Open an os.Root at the governing rule's directory and verify its
+//     identity, so later steps cannot escape that directory even if the
+//     tree is modified concurrently.
+//  4. Operate on the real relative path, then verify (fstat) that the object
+//     actually opened is the object that was authorized; fail closed if not.
+package fsops
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/mborchuk/files-mcp/internal/approval"
+	"github.com/mborchuk/files-mcp/internal/audit"
+	"github.com/mborchuk/files-mcp/internal/config"
+	"github.com/mborchuk/files-mcp/internal/pathsec"
+	"github.com/mborchuk/files-mcp/internal/policy"
+)
+
+// Error codes (in addition to policy and pathsec codes).
+const (
+	CodeNotFound         = "NOT_FOUND"
+	CodeAlreadyExists    = "ALREADY_EXISTS"
+	CodeNotFile          = "NOT_A_FILE"
+	CodeIsDirectory      = "IS_A_DIRECTORY"
+	CodeNotDirectory     = "NOT_A_DIRECTORY"
+	CodeNotEmpty         = "DIRECTORY_NOT_EMPTY"
+	CodeSpecialFile      = "SPECIAL_FILE"
+	CodeHardLink         = "HARDLINK_DENIED"
+	CodeTooLarge         = "FILE_TOO_LARGE"
+	CodeConcurrent       = "CONCURRENT_MODIFICATION"
+	CodeHashMismatch     = "HASH_MISMATCH"
+	CodeBinary           = "BINARY_CONTENT"
+	CodeInvalidArgument  = "INVALID_ARGUMENT"
+	CodeLimitExceeded    = "LIMIT_EXCEEDED"
+	CodeTimeout          = "TIMEOUT"
+	CodeCrossDevice      = "CROSS_DEVICE"
+	CodeIO               = "IO_ERROR"
+	CodeApprovalRequired = "APPROVAL_REQUIRED"
+	CodeApprovalInvalid  = "APPROVAL_INVALID"
+	CodePolicyBoundary   = "POLICY_BOUNDARY"
+	CodeEditNoMatch      = "EDIT_NO_MATCH"
+	CodeEditAmbiguous    = "EDIT_AMBIGUOUS"
+	CodeNotSupported     = "NOT_SUPPORTED"
+	CodePermissionOS     = "OS_PERMISSION_DENIED"
+)
+
+// Error is a structured, client-safe error. It never contains file contents.
+type Error struct {
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Details map[string]any `json:"details,omitempty"`
+}
+
+// Error renders the error as JSON so MCP clients receive structured data.
+func (e *Error) Error() string {
+	b, _ := json.Marshal(map[string]any{"error": e})
+	return string(b)
+}
+
+func newErr(code, f string, a ...any) *Error {
+	return &Error{Code: code, Message: fmt.Sprintf(f, a...)}
+}
+
+// AsError converts any error into *Error.
+func AsError(err error) *Error {
+	if err == nil {
+		return nil
+	}
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	var pe *pathsec.Error
+	if errors.As(err, &pe) {
+		return &Error{Code: pe.Code, Message: pe.Msg}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newErr(CodeTimeout, "operation timed out")
+	}
+	if errors.Is(err, context.Canceled) {
+		return newErr(CodeTimeout, "operation was cancelled")
+	}
+	if strings.Contains(err.Error(), "path escapes from parent") {
+		// os.Root refused to leave the verified scope directory: the tree was
+		// modified concurrently (e.g. a component swapped for a symlink).
+		return newErr(CodeConcurrent, "the path changed during the request and now leads outside the authorized directory; refused")
+	}
+	switch {
+	case errors.Is(err, syscall.ENOTEMPTY): // must precede fs.ErrExist, which also matches ENOTEMPTY
+		return newErr(CodeNotEmpty, "directory is not empty")
+	case errors.Is(err, fs.ErrNotExist):
+		return newErr(CodeNotFound, "path does not exist")
+	case errors.Is(err, fs.ErrExist):
+		return newErr(CodeAlreadyExists, "path already exists")
+	case errors.Is(err, fs.ErrPermission):
+		return newErr(CodePermissionOS, "the operating system denied access")
+	case errors.Is(err, syscall.EXDEV):
+		return newErr(CodeCrossDevice, "source and destination are on different filesystems; use copy_file then delete_file")
+	case errors.Is(err, syscall.ENOTDIR):
+		return newErr(CodeNotDirectory, "a path component is not a directory")
+	case errors.Is(err, syscall.EISDIR):
+		return newErr(CodeIsDirectory, "path is a directory")
+	}
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		// Includes only the syscall error text, not the (possibly sensitive) path.
+		return newErr(CodeIO, "filesystem error: %s", pathErr.Err.Error())
+	}
+	var linkErr *os.LinkError
+	if errors.As(err, &linkErr) {
+		return newErr(CodeIO, "filesystem error: %s", linkErr.Err.Error())
+	}
+	return newErr(CodeIO, "filesystem error")
+}
+
+// testHookBeforeOpen is called (in tests only) right before a verified
+// object is opened or replaced, to simulate concurrent modification.
+var testHookBeforeOpen func(path string)
+
+// Caller identifies the authenticated client making a request. ClientID is
+// fixed by the transport (launch flag or bearer token) and is never taken
+// from tool arguments.
+type Caller struct {
+	ClientID   string
+	Session    string
+	Transport  string
+	ClientInfo string // self-reported MCP clientInfo, informational only
+}
+
+// Service is the filesystem engine.
+type Service struct {
+	engine    *policy.Engine
+	audit     *audit.Logger
+	approvals *approval.Store
+	auditDir  string
+	now       func() time.Time
+}
+
+// New creates a Service.
+func New(engine *policy.Engine, logger *audit.Logger, approvals *approval.Store, auditDir string) *Service {
+	return &Service{engine: engine, audit: logger, approvals: approvals, auditDir: auditDir, now: time.Now}
+}
+
+// op is the per-request context: one policy snapshot, one audit event.
+type op struct {
+	s      *Service
+	ctx    context.Context
+	cancel context.CancelFunc
+	c      Caller
+	snap   *policy.Snapshot
+	cfg    *config.Config
+	start  time.Time
+	ev     audit.Event
+}
+
+func (s *Service) begin(ctx context.Context, c Caller, tool, operation string) *op {
+	snap := s.engine.Snapshot(c.ClientID)
+	o := &op{s: s, c: c, snap: snap, cfg: snap.Config, start: s.now()}
+	timeout := 30 * time.Second
+	if o.cfg != nil {
+		timeout = o.cfg.Limits.OperationTimeout.Duration
+	}
+	o.ctx, o.cancel = context.WithTimeout(ctx, timeout)
+	o.ev = audit.Event{Client: c.ClientID, Session: c.Session, Request: requestID(), Transport: c.Transport,
+		Tool: tool, Operation: operation, ClientInfo: c.ClientInfo}
+	return o
+}
+
+// end finalizes and logs the request, returning err as *Error (or nil).
+func (o *op) end(err error) error {
+	o.cancel()
+	o.ev.DurationMS = time.Since(o.start).Milliseconds()
+	if err == nil {
+		if o.ev.Decision == "" {
+			o.ev.Decision = "allow"
+		}
+		o.ev.Result = "ok"
+		o.s.audit.Log(o.ev)
+		return nil
+	}
+	e := AsError(err)
+	if o.ev.Decision == "" {
+		o.ev.Decision = "error"
+	}
+	if e.Code == CodeApprovalRequired {
+		o.ev.Decision = "approval_required"
+	}
+	o.ev.Result = "failed"
+	o.ev.Code = e.Code
+	if o.ev.Reason == "" {
+		o.ev.Reason = e.Message
+	}
+	o.ev.ErrorCategory = category(e.Code)
+	o.s.audit.Log(o.ev)
+	return e
+}
+
+func category(code string) string {
+	switch code {
+	case policy.CodeDenyRule, policy.CodeNoRule, policy.CodeOpNotPermitted, policy.CodeSensitive, policy.CodeHardBoundary,
+		policy.CodeSymlinkDenied, policy.CodeClientDisabled, policy.CodeClientUnknown, policy.CodeConfigInvalid, CodeHardLink, CodePolicyBoundary:
+		return "authorization"
+	case pathsec.CodeInvalidPath, pathsec.CodeNotAbsolute, CodeInvalidArgument, CodeLimitExceeded, CodeTooLarge:
+		return "validation"
+	case CodeApprovalRequired, CodeApprovalInvalid:
+		return "approval"
+	case CodeConcurrent, CodeHashMismatch:
+		return "concurrency"
+	case CodeTimeout:
+		return "timeout"
+	}
+	return "filesystem"
+}
+
+func requestID() string {
+	var b [8]byte
+	_, _ = randRead(b[:])
+	return fmt.Sprintf("req_%x", b)
+}
+
+// resolve resolves input for this client.
+func (o *op) resolve(input string, noFollowFinal bool) (*pathsec.Resolved, error) {
+	if o.snap.Err != nil {
+		return nil, o.denied(*o.snap.Err)
+	}
+	if o.ev.RequestedPath == "" {
+		o.ev.RequestedPath = input
+	}
+	res, err := pathsec.Resolve(input, pathsec.Options{Base: o.snap.BaseDirectory(), NoFollowFinal: noFollowFinal, MaxPathLength: o.cfg.Limits.MaxPathLength})
+	if err != nil {
+		return nil, err
+	}
+	if o.ev.ResolvedPath == "" {
+		o.ev.ResolvedPath = res.Path()
+	}
+	return res, nil
+}
+
+// authorize checks op on res; on denial returns a structured error.
+func (o *op) authorize(operation policy.Operation, res *pathsec.Resolved) (policy.Decision, error) {
+	d := o.snap.Decide(operation, res)
+	if !d.Allowed {
+		return d, o.denied(d)
+	}
+	return d, nil
+}
+
+func (o *op) denied(d policy.Decision) error {
+	o.ev.Decision = "deny"
+	o.ev.Code = d.Code
+	o.ev.Reason = d.Reason
+	e := &Error{Code: d.Code, Message: d.Reason}
+	if gr := d.GoverningRule(); gr != nil {
+		e.Details = map[string]any{"governing_rule": gr}
+	}
+	return e
+}
+
+// resolveAuthorize is the common prologue.
+func (o *op) resolveAuthorize(input string, operation policy.Operation, noFollowFinal bool) (*pathsec.Resolved, policy.Decision, error) {
+	res, err := o.resolve(input, noFollowFinal)
+	if err != nil {
+		return nil, policy.Decision{}, err
+	}
+	d, err := o.authorize(operation, res)
+	return res, d, err
+}
+
+// scope is an os.Root opened at a verified directory.
+type scope struct {
+	root  *os.Root
+	comps []pathsec.Component // components of the root directory
+}
+
+func (sc *scope) Close() { sc.root.Close() }
+
+// rel returns the path of comps relative to the scope root.
+func (sc *scope) rel(comps []pathsec.Component) (string, error) {
+	if len(comps) < len(sc.comps) {
+		return "", newErr(CodeInvalidArgument, "path is outside the scope root")
+	}
+	names := make([]string, 0, len(comps)-len(sc.comps))
+	for _, c := range comps[len(sc.comps):] {
+		names = append(names, c.Name)
+	}
+	if len(names) == 0 {
+		return ".", nil
+	}
+	return filepath.Join(names...), nil
+}
+
+// openScope opens an os.Root at comps[:depth+1] (or its nearest existing
+// ancestor) and verifies it is the same directory that was authorized.
+func openScope(vol string, comps []pathsec.Component, depth int) (*scope, error) {
+	k := depth
+	for k > 0 && comps[k].Info == nil {
+		k--
+	}
+	dir := pathsec.JoinComps(vol, comps[:k+1])
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := root.Stat(".")
+	if err != nil || !os.SameFile(fi, comps[k].Info) {
+		root.Close()
+		return nil, newErr(CodeConcurrent, "the authorized directory changed while the request was processed; retry")
+	}
+	return &scope{root: root, comps: append([]pathsec.Component(nil), comps[:k+1]...)}, nil
+}
+
+// commonDepth returns the deepest index shared by two resolved paths.
+func commonDepth(a, b []pathsec.Component) int {
+	n := 0
+	for n < len(a) && n < len(b) && pathsec.SameComponent(a[n], b[n], false) && a[n].Info != nil && b[n].Info != nil {
+		n++
+	}
+	return n - 1
+}
+
+// verifySame fails closed when the opened object differs from the authorized one.
+func verifySame(opened, authorized fs.FileInfo) error {
+	if authorized == nil || opened == nil || !os.SameFile(opened, authorized) {
+		return newErr(CodeConcurrent, "the file was replaced while the request was processed; retry")
+	}
+	return nil
+}
+
+// checkRegular rejects special files and (by policy) multiply-linked files.
+func (o *op) checkRegular(fi fs.FileInfo, forRead bool) error {
+	m := fi.Mode()
+	if m.IsDir() {
+		return newErr(CodeIsDirectory, "path is a directory")
+	}
+	if !m.IsRegular() {
+		return newErr(CodeSpecialFile, "path is not a regular file (device, socket, pipe or link); refusing to operate on it")
+	}
+	if forRead && o.cfg.Security.HardLinks == config.HardLinksDeny && linkCount(fi) > 1 {
+		return newErr(CodeHardLink, "file has %d hard links; reading or editing multiply-linked files is denied by policy (security.hard_links: deny) because another link may live outside the authorized directories", linkCount(fi))
+	}
+	return nil
+}
+
+// approvalNeeded returns configured triggers that apply to this request.
+func approvalNeeded(d policy.Decision, active []string) []string {
+	var out []string
+	for _, a := range active {
+		if slices.Contains(d.ApprovalTriggers, a) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// requireApproval enforces the local approval workflow for triggers.
+func (o *op) requireApproval(triggers []string, operation string, paths []string, params map[string]string, approvalID string) error {
+	if len(triggers) == 0 {
+		return nil
+	}
+	if o.s.approvals == nil {
+		return newErr(CodeApprovalRequired, "operation requires approval (%v) but no approval store is configured", triggers)
+	}
+	binding := approval.Binding(o.c.ClientID, operation, paths, params)
+	if approvalID == "" {
+		r, err := o.s.approvals.Create(approval.Request{Kind: approval.KindOperation, Client: o.c.ClientID, Operation: operation,
+			Paths: paths, Params: params, Triggers: triggers, Binding: binding}, o.cfg.Limits.MaxPendingRequests)
+		if err != nil {
+			return newErr(CodeApprovalInvalid, "could not create approval request: %v", err)
+		}
+		o.ev.ApprovalID = r.ID
+		return &Error{Code: CodeApprovalRequired,
+			Message: fmt.Sprintf("this operation requires approval by the user (%v). Ask the user to review and approve it in a terminal with: files-mcp approvals approve %s — then retry the same call with approval_id=%q. Approval cannot be granted through MCP.", triggers, r.ID, r.ID),
+			Details: map[string]any{"approval_id": r.ID, "triggers": triggers, "expires": r.Expires.Format(time.RFC3339), "command": "files-mcp approvals approve " + r.ID}}
+	}
+	o.ev.ApprovalID = approvalID
+	if err := o.s.approvals.Consume(approvalID, o.c.ClientID, binding); err != nil {
+		return newErr(CodeApprovalInvalid, "approval %q cannot be used: %v", approvalID, err)
+	}
+	return nil
+}
+
+// ctxErr returns a timeout error if the request context is done.
+func (o *op) ctxErr() error {
+	if err := o.ctx.Err(); err != nil {
+		return err
+	}
+	return nil
+}

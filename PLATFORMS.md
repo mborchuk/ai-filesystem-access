@@ -1,0 +1,121 @@
+# Platform compatibility
+
+files-mcp is a standard MCP server (official Go SDK v1.8.0; protocol versions
+2024-11-05 through 2026-07-28; tools capability only). Integrations differ in
+transport and in how the server is registered.
+
+**Status legend:** **Tested** = an AI client connected, discovered the tools
+and made allowed and denied calls, verified independently in the files-mcp
+audit log. **Config verified** = the platform's own CLI parsed our
+configuration, but no tool call was made. **Documented** = configuration based
+on official docs, not exercised here. **Not supported** = no safe integration.
+
+## Matrix (as of 2026-11-29, macOS 27.2 arm64)
+
+| Platform | Transport | Status | Version | Evidence |
+|---|---|---|---|---|
+| Kiro CLI | stdio | **Tested** | kiro-cli 3.7.1 (clientInfo `kiro/0.66.127`) | Workspace `.kiro/settings/mcp.json`; `kiro-cli chat --no-interactive --trust-tools=@files`. get_permissions/list/read allowed; `.env` → `SENSITIVE_PATH`; denied dir → `DENIED_BY_RULE`; outside → `NO_MATCHING_RULE`; write on read_only → `OPERATION_NOT_PERMITTED`; file not created |
+| Codex CLI | stdio | **Config verified** | codex-cli 0.136.0 | `codex mcp get files` (with `-c mcp_servers.files.*`) shows the server. No model run: the account's available models require a newer Codex CLI |
+| Claude Code CLI | stdio | **Config verified** | Claude Code 2.1.331 | `claude mcp get files` recognized a project `.mcp.json` entry (status "pending approval"). No model run: the CLI's login had expired |
+| Generic MCP client | stdio | **Tested** | Go SDK v1.8.0 client | `tests/integration/e2e_test.go` launches the real binary; plus in-memory protocol tests |
+| Generic MCP client | Streamable HTTP (loopback) | **Tested** | Go SDK v1.8.0 client | `TestHTTPTransportAuth`: token auth, per-token client isolation, Host/Origin checks, revocation |
+| Claude Desktop | stdio | **Documented** | — | Not exercised: requires editing your real `claude_desktop_config.json` and restarting the app |
+| Kiro IDE | stdio | **Documented** | — | Same `mcp.json` format as Kiro CLI (tested); IDE itself not exercised |
+| ChatGPT (web/desktop connectors, Developer Mode) | Remote HTTPS | **Not supported** | — | See below |
+| Linux, Windows hosts | — | Builds and `go vet` pass for linux/amd64, linux/arm64, windows/amd64 | — | Test suite run on macOS only (see SECURITY.md limitations) |
+
+## Claude Desktop
+
+- Config: macOS `~/Library/Application Support/Claude/claude_desktop_config.json`,
+  Windows `%APPDATA%\Claude\claude_desktop_config.json` (Settings → Developer →
+  Edit Config). No official Linux build.
+- Setup: `files-mcp setup claude-desktop` prints the entry;
+  `files-mcp setup claude-desktop --apply` merges it (backup, preview,
+  interactive confirmation, other servers preserved, refuses a name clash
+  unless `--replace`). Fully quit and restart Claude Desktop.
+- Entry:
+  ```json
+  {"mcpServers": {"files": {"command": "/usr/local/bin/files-mcp", "args": ["serve", "--client", "claude-desktop"]}}}
+  ```
+- Troubleshooting: logs in `~/Library/Logs/Claude/mcp*.log` (macOS) or
+  `%APPDATA%\Claude\logs` (Windows). Use an absolute `command` path. If every
+  call returns `CLIENT_UNKNOWN`, run `files-mcp clients add claude-desktop`.
+- Remote "custom connectors" require a public HTTPS server and are not used.
+- Docs: https://modelcontextprotocol.io/docs/develop/connect-local-servers
+
+## Claude Code
+
+- Setup (user scope): `claude mcp add --scope user files -- /usr/local/bin/files-mcp serve --client claude-code`
+  (`files-mcp setup claude-code` prints this). Project scope writes `.mcp.json`
+  and requires per-user approval in Claude Code.
+- Claude Code also has built-in Read/Write/Bash tools that files-mcp does not
+  govern. If files-mcp should be the *only* file access path, restrict those in
+  Claude Code's permission settings (e.g. deny `Bash`, `Read`, `Edit`, `Write`
+  or scope them), and deny access to the files-mcp config directory.
+- Allowing the tools without prompts: `--allowedTools mcp__files` (or
+  per-tool `mcp__files__read_file`).
+- Docs: https://code.claude.com/docs/en/mcp
+
+## Kiro IDE
+
+- Config: user `~/.kiro/settings/mcp.json` or workspace
+  `<workspace>/.kiro/settings/mcp.json`. Precedence: custom agent
+  `mcpServers` > workspace file > user file.
+- Setup: `files-mcp setup kiro` (prints) / `--apply` (user file, with backup).
+- Entry: same shape as Claude Desktop, optionally with `"disabled": false` and
+  `"autoApprove": []`. Keep `autoApprove` empty for write/delete tools unless
+  the files-mcp policy alone is an acceptable control.
+- Docs: https://kiro.dev/docs/mcp/configuration/
+
+## Kiro CLI
+
+- Setup: `kiro-cli mcp add --name files --scope global --command /usr/local/bin/files-mcp --args serve --args --client --args kiro-cli`
+  (`files-mcp setup kiro-cli` prints this) or a workspace `.kiro/settings/mcp.json`.
+- The global file is shared with Kiro IDE, so both would use the same
+  `--client` id. To give the CLI its own policy, register the server in a
+  workspace file or a specific agent (`--agent <name>`) with `--client kiro-cli`.
+- Non-interactive use: `--trust-tools=@files` trusts only this server's tools.
+- Docs: https://kiro.dev/docs/cli/mcp/
+
+## OpenAI Codex (CLI and IDE extension)
+
+- Setup: `codex mcp add files -- /usr/local/bin/files-mcp serve --client codex`
+  (writes `[mcp_servers.files]` to `~/.codex/config.toml`, shared by CLI and
+  IDE extension). Equivalent TOML:
+  ```toml
+  [mcp_servers.files]
+  command = "/usr/local/bin/files-mcp"
+  args = ["serve", "--client", "codex"]
+  ```
+- Codex can also run shell commands in its own sandbox; files-mcp does not
+  govern those (see SECURITY.md).
+- Docs: https://developers.openai.com/codex/mcp
+
+## ChatGPT (Developer Mode / custom connectors) — not supported
+
+ChatGPT connectors call a remote MCP server over public HTTPS (or via
+OpenAI's Secure MCP Tunnel) with OAuth or no authentication; they cannot launch
+a local stdio server, and `localhost` URLs are rejected. Supporting ChatGPT
+would mean exposing your filesystem to a cloud service through a tunnel with
+an OAuth authorization server, which is outside this project's local-only
+threat model. files-mcp deliberately refuses non-loopback listeners and does
+not implement OAuth. **Closest supported alternative:** use the Codex CLI or IDE
+extension (stdio) with files-mcp. If you nevertheless build a tunnel, you take
+responsibility for authentication and transport security; it is not tested
+or recommended.
+
+## Other MCP clients
+
+Any client that launches stdio servers works with
+`files-mcp serve --client <id>`. Clients that only speak Streamable HTTP can
+use the loopback transport:
+
+```bash
+files-mcp clients add my-tool
+files-mcp clients token-create my-tool      # prints the token once
+files-mcp serve --transport http --listen 127.0.0.1:8765
+# client: POST http://127.0.0.1:8765/  with  Authorization: Bearer <token>
+```
+
+HTTP mode is stateless (no server→client requests), loopback-only, and checks
+`Host`/`Origin` headers.
