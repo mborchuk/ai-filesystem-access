@@ -18,5 +18,7 @@ Initial implementation.
 - Structured JSONL audit log with rotation and retention.
 - stdio transport; loopback-only Streamable HTTP with bearer tokens.
 - CLI: init, config, clients, permissions, approvals, audit, setup, doctor.
-- Tested with Kiro CLI 3.7.1; configuration verified with Claude Code 2.1.331
-  and Codex CLI 0.136.0.
+- CI on Linux, macOS and Windows; `hard_links: deny` enforced on Windows
+  through the open file handle.
+- Tested with Kiro CLI 3.7.1, the Codex app and the Claude desktop app (Code
+  tab); configuration verified with Claude Code 2.1.331 and Codex CLI 0.136.0.

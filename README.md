@@ -245,6 +245,6 @@ not as public issues.
 
 ## Status
 
-Version 0.1.0 — pre-release. Tested on macOS; Linux/Windows builds compile
-but the test suite has not been run there. Not yet recommended as the sole
-control for production use; see SECURITY.md and CHANGELOG.md.
+Version 0.1.0 — pre-release. The test suite runs in CI on Linux, macOS and
+Windows. Not yet recommended as the sole control for production use; see
+SECURITY.md and CHANGELOG.md.

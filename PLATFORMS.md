@@ -15,14 +15,15 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 | Platform | Transport | Status | Version | Evidence |
 |---|---|---|---|---|
 | Kiro CLI | stdio | **Tested** | kiro-cli 3.7.1 (clientInfo `kiro/0.66.127`) | Workspace `.kiro/settings/mcp.json`; `kiro-cli chat --no-interactive --trust-tools=@files`. get_permissions/list/read allowed; `.env` → `SENSITIVE_PATH`; denied dir → `DENIED_BY_RULE`; outside → `NO_MATCHING_RULE`; write on read_only → `OPERATION_NOT_PERMITTED`; file not created |
+| Codex app | stdio | **Tested** | clientInfo `codex-mcp-client/0.171.0-alpha.13.2` | Loaded from `~/.codex/config.toml`; ran get_permissions, get_file_info, check_access, list_directory, search_files and read_file as client `codex`, recorded in the audit log |
 | Codex CLI | stdio | **Config verified** | codex-cli 0.136.0 | `codex mcp get files` (with `-c mcp_servers.files.*`) shows the server. No model run: the account's available models require a newer Codex CLI |
 | Claude Code CLI | stdio | **Config verified** | Claude Code 2.1.331 | `claude mcp get files` recognized a project `.mcp.json` entry (status "pending approval"). No model run: the CLI's login had expired |
 | Generic MCP client | stdio | **Tested** | Go SDK v1.8.0 client | `tests/integration/e2e_test.go` launches the real binary; plus in-memory protocol tests |
 | Generic MCP client | Streamable HTTP (loopback) | **Tested** | Go SDK v1.8.0 client | `TestHTTPTransportAuth`: token auth, per-token client isolation, Host/Origin checks, revocation |
-| Claude Desktop | stdio | **Documented** | — | Not exercised: requires editing your real `claude_desktop_config.json` and restarting the app |
+| Claude desktop app | stdio | **Tested** (Code tab) | Claude 7.37095.0 (clientInfo `local-agent-mode-files/1.0.0`) | Server launched from `claude_desktop_config.json` as client `claude-desktop`; get_permissions and check_access (allowed and denied) from the app's Code tab, recorded in the audit log. The Chat tab was not exercised |
 | Kiro IDE | stdio | **Documented** | — | Same `mcp.json` format as Kiro CLI (tested); IDE itself not exercised |
 | ChatGPT (web/desktop connectors, Developer Mode) | Remote HTTPS | **Not supported** | — | See below |
-| Linux, Windows hosts | — | Builds and `go vet` pass for linux/amd64, linux/arm64, windows/amd64 | — | Test suite run on macOS only (see SECURITY.md limitations) |
+| Linux, macOS, Windows hosts | — | **Tested** | GitHub-hosted `ubuntu-latest`, `macos-latest`, `windows-latest` | Full test suite in CI (`.github/workflows/ci.yml`); on Windows the config-ownership test is skipped (not implemented) |
 
 ## Claude Desktop
 

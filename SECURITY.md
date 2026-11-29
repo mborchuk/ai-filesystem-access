@@ -196,11 +196,11 @@ client** that can only interact through MCP.
    identity checks detect replacement but cannot prevent a process from
    changing data you later read.
 4. **Windows:** configuration ownership/ACL checks are not implemented (only
-   Unix permission bits are checked); hard-link counts are not available, so
-   `hard_links: deny` is not enforced on Windows; junctions are refused rather
-   than resolved. Windows behaviour is covered by cross-compilation, unit
-   tests of the Windows path validator, and `os.Root`'s Windows
-   implementation, but **the test suite has not been run on Windows** yet.
+   Unix permission bits are checked), so an insecurely shared configuration
+   is not refused there. `hard_links: deny` is enforced by reading the link
+   count from the open file handle; `get_file_info` still reports
+   `hard_links` as 1 on Windows. Junctions are refused rather than resolved.
+   The full test suite runs in CI on Windows, except the ownership test.
 5. **Linux:** `os.Root` does not prevent crossing mount points or bind mounts
    inside an authorized directory, and does not block `/proc`-style special
    files if you authorize such trees. Do not authorize `/proc`, `/sys` or
