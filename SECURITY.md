@@ -13,7 +13,7 @@ configuration (redacted) and steps to reproduce. You can expect an
 acknowledgement within a week; fixes are released as soon as practical and
 credited in the advisory unless you prefer otherwise.
 
-Supported versions: only the latest release (currently pre-release 0.1.x)
+Supported versions: only the latest release (currently 0.1.x)
 receives security fixes.
 
 ## Assets

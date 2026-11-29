@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0 — unreleased (2026-11-29)
+## 0.1.0 — 2026-11-29
 
-Initial implementation.
+First release.
 
 - Filesystem engine with 19 MCP tools (read, write, self-service admin).
 - Default-deny authorization: per-client, per-directory rules; profiles
@@ -20,5 +20,7 @@ Initial implementation.
 - CLI: init, config, clients, permissions, approvals, audit, setup, doctor.
 - CI on Linux, macOS and Windows; `hard_links: deny` enforced on Windows
   through the open file handle.
+- Dependencies: MCP Go SDK v1.8.0, go.yaml.in/yaml/v3 v3.0.6, golang.org/x/text
+  v0.44.0, golang.org/x/sys v0.44.0.
 - Tested with Kiro CLI 3.7.1, the Codex app and the Claude desktop app (Code
   tab); configuration verified with Claude Code 2.1.331 and Codex CLI 0.136.0.

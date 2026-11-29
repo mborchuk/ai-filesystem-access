@@ -19,7 +19,7 @@ sudo install -m 0755 bin/files-mcp /usr/local/bin/files-mcp   # or any directory
 ```
 
 Cross-compile: `GOOS=linux GOARCH=amd64 make build`, `GOOS=windows GOARCH=amd64 make build`.
-Prebuilt releases are not published yet.
+Prebuilt binaries are not published; install with `go install …@v0.1.0` or build from the tag.
 
 Verify: `files-mcp version`.
 
