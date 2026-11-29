@@ -28,7 +28,7 @@ func NewToken() (token, digest string, err error) {
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", "", err
 	}
-	token = "fmcp_" + base64.RawURLEncoding.EncodeToString(b[:])
+	token = "afa_" + base64.RawURLEncoding.EncodeToString(b[:])
 	return token, HashToken(token), nil
 }
 
@@ -94,7 +94,7 @@ func HTTPHandler(svc *fsops.Service, loader *config.Loader, listenAddr string, m
 		}
 		id := authenticate(loader, r.Header.Get("Authorization"))
 		if id == "" {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="files-mcp"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="ai-filesystem-access"`)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -143,7 +143,7 @@ func ServeHTTP(ctx context.Context, svc *fsops.Service, loader *config.Loader, a
 		defer cancel()
 		_ = srv.Shutdown(sctx)
 	}()
-	fmt.Fprintf(errWriter, "files-mcp: listening on http://%s/ (loopback only, bearer-token authentication)\n", ln.Addr())
+	fmt.Fprintf(errWriter, "ai-filesystem-access: listening on http://%s/ (loopback only, bearer-token authentication)\n", ln.Addr())
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

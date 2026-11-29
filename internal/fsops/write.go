@@ -124,7 +124,7 @@ func parentDir(sc *scope, res *pathsec.Resolved) (*os.Root, string, func(), erro
 func tempName() string {
 	var b [8]byte
 	_, _ = randRead(b[:])
-	return fmt.Sprintf(".files-mcp-%x.tmp", b)
+	return fmt.Sprintf(".ai-filesystem-access-%x.tmp", b)
 }
 
 // createExclusive writes a new file that must not exist (O_EXCL).
@@ -262,7 +262,7 @@ type WriteFileInput struct {
 	Encoding       string `json:"encoding,omitempty" jsonschema:"'text' (default) or 'base64'"`
 	ExpectedSHA256 string `json:"expected_sha256,omitempty" jsonschema:"if set, the existing file must have this SHA-256 (from read_file/get_file_hash) or the write is rejected"`
 	CreateParents  bool   `json:"create_parents,omitempty"`
-	ApprovalID     string `json:"approval_id,omitempty" jsonschema:"id of a request the user approved via 'files-mcp approvals approve'"`
+	ApprovalID     string `json:"approval_id,omitempty" jsonschema:"id of a request the user approved via 'ai-filesystem-access approvals approve'"`
 }
 
 // WriteFile creates or atomically replaces a file.

@@ -5,7 +5,7 @@ the code into [`docs/mcp-tools.schema.json`](docs/mcp-tools.schema.json); a
 test fails if they drift. All tools return `structuredContent` matching their
 output schema.
 
-Server: `files-mcp`, protocol versions 2024-11-05 … 2026-07-28 (negotiated by
+Server: `ai-filesystem-access`, protocol versions 2024-11-05 … 2026-07-28 (negotiated by
 the official Go SDK v1.8.0). Capabilities: `tools`. Server instructions tell
 the model to call `get_permissions` first, use `expected_sha256`, and how the
 approval flow works.
@@ -33,7 +33,7 @@ approval flow works.
 | `SENSITIVE_PATH` | authorization | Sensitive pattern not granted / laundering attempt |
 | `SYMLINK_DENIED` | authorization | Path traverses a symlink inside the client's scope |
 | `HARDLINK_DENIED` | authorization | Multiply-linked file under `hard_links: deny` |
-| `HARD_BOUNDARY` | authorization | files-mcp's own config/state |
+| `HARD_BOUNDARY` | authorization | ai-filesystem-access's own config/state |
 | `POLICY_BOUNDARY` | authorization | Tree contains differently governed entries; rule roots can't be deleted/moved |
 | `APPROVAL_REQUIRED` | approval | User approval needed; `details.approval_id`, `details.command` |
 | `APPROVAL_INVALID` | approval | Unknown, unapproved, denied, expired, used or mismatched approval |
@@ -82,7 +82,7 @@ Maximum payloads (defaults): `content` 10 MiB after decoding; `edits` 100;
 
 | Tool | Inputs | Behaviour |
 |---|---|---|
-| `request_permission` | **path**, **access** (`read_only`\|`read_write_no_delete`\|`read_write`), **reason** (≤500) | Records a pending request (`request_id`); changes nothing until the user runs `files-mcp approvals approve <id>`. Requests for protected locations are refused. |
+| `request_permission` | **path**, **access** (`read_only`\|`read_write_no_delete`\|`read_write`), **reason** (≤500) | Records a pending request (`request_id`); changes nothing until the user runs `ai-filesystem-access approvals approve <id>`. Requests for protected locations are refused. |
 | `get_audit_summary` | hours (≤720) | Counts by operation/decision and the 20 most recent denials — only the caller's own events |
 
 There are deliberately **no** tools to change configuration, approve

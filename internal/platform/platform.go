@@ -19,7 +19,7 @@ import (
 type Platform struct {
 	ID         string
 	Name       string
-	ClientID   string // default files-mcp client identity
+	ClientID   string // default ai-filesystem-access client identity
 	Transport  string
 	ConfigFile func() (string, error) // JSON file we can merge into ("" if managed by vendor CLI)
 	ServersKey string                 // JSON key holding servers
@@ -43,13 +43,13 @@ func All() []*Platform {
 				}
 				return "", errors.New("Claude Desktop is only available for macOS and Windows")
 			},
-			Notes:   []string{"Fully quit and restart Claude Desktop after changing its configuration.", "Server stderr (including files-mcp errors) appears in Claude Desktop's MCP logs (macOS: ~/Library/Logs/Claude/mcp-server-<name>.log)."},
+			Notes:   []string{"Fully quit and restart Claude Desktop after changing its configuration.", "Server stderr (including ai-filesystem-access errors) appears in Claude Desktop's MCP logs (macOS: ~/Library/Logs/Claude/mcp-server-<name>.log)."},
 			DocsURL: "https://modelcontextprotocol.io/docs/develop/connect-local-servers"},
 		{ID: "claude-code", Name: "Claude Code CLI", ClientID: "claude-code", Transport: "stdio",
 			Command: func(bin, server, client string) []string {
 				return []string{"claude", "mcp", "add", "--scope", "user", server, "--", bin, "serve", "--client", client}
 			},
-			Notes:   []string{"Use --scope project to write a shareable .mcp.json instead (other users then need their own files-mcp policy).", "Claude Code has its own Bash and file tools; files-mcp policy does not restrict those. See SECURITY.md (agents with shell access)."},
+			Notes:   []string{"Use --scope project to write a shareable .mcp.json instead (other users then need their own ai-filesystem-access policy).", "Claude Code has its own Bash and file tools; ai-filesystem-access policy does not restrict those. See SECURITY.md (agents with shell access)."},
 			DocsURL: "https://code.claude.com/docs/en/mcp"},
 		{ID: "kiro", Name: "Kiro IDE", ClientID: "kiro", Transport: "stdio", ServersKey: "mcpServers",
 			ConfigFile: func() (string, error) { return filepath.Join(home(), ".kiro", "settings", "mcp.json"), nil },
@@ -69,7 +69,7 @@ func All() []*Platform {
 			Notes:   []string{"Writes [mcp_servers.<name>] to ~/.codex/config.toml, shared by the Codex CLI and IDE extension."},
 			DocsURL: "https://developers.openai.com/codex/mcp"},
 		{ID: "generic", Name: "Other MCP clients (stdio)", ClientID: "generic", Transport: "stdio", ServersKey: "mcpServers",
-			Notes: []string{"Most MCP clients accept the common {\"mcpServers\": {name: {command, args}}} JSON shape.", "Loopback HTTP is available with `files-mcp serve --transport http` and a bearer token (see INSTALLATION.md)."}},
+			Notes: []string{"Most MCP clients accept the common {\"mcpServers\": {name: {command, args}}} JSON shape.", "Loopback HTTP is available with `ai-filesystem-access serve --transport http` and a bearer token (see INSTALLATION.md)."}},
 	}
 }
 
@@ -131,7 +131,7 @@ func (p *Platform) Merge(existing []byte, bin, server, client string, replace bo
 	return append(out, '\n'), nil
 }
 
-// Backup copies path to path.files-mcp-backup-<ts> and returns the backup path.
+// Backup copies path to path.ai-filesystem-access-backup-<ts> and returns the backup path.
 func Backup(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -140,19 +140,25 @@ func Backup(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b := path + ".files-mcp-backup-" + time.Now().UTC().Format("20060102T150405Z")
+	b := path + ".ai-filesystem-access-backup-" + time.Now().UTC().Format("20060102T150405Z")
 	return b, os.WriteFile(b, data, 0o600)
 }
 
 // LatestBackup returns the newest backup of path.
 func LatestBackup(path string) (string, error) {
-	m, err := filepath.Glob(path + ".files-mcp-backup-*")
-	if err != nil || len(m) == 0 {
-		return "", errors.New("no files-mcp backup found for " + path)
+	m, err := filepath.Glob(path + ".ai-filesystem-access-backup-*")
+	// Backups written by files-mcp 0.1.x.
+	if old, _ := filepath.Glob(path + ".files-mcp-backup-*"); len(old) > 0 {
+		m = append(m, old...)
 	}
+	if err != nil || len(m) == 0 {
+		return "", errors.New("no ai-filesystem-access backup found for " + path)
+	}
+	// Compare by timestamp: the two prefixes would otherwise sort by name.
+	stamp := func(p string) string { return p[strings.LastIndex(p, "-backup-")+len("-backup-"):] }
 	latest := m[0]
 	for _, x := range m {
-		if x > latest {
+		if stamp(x) > stamp(latest) {
 			latest = x
 		}
 	}

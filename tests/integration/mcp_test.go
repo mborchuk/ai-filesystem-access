@@ -89,7 +89,7 @@ func TestMCPToolDiscoveryAndSchemas(t *testing.T) {
 		t.Fatalf("tools: %v", names)
 	}
 	init := cs.InitializeResult()
-	if init.ServerInfo.Name != "files-mcp" || !strings.Contains(init.Instructions, "default-deny") {
+	if init.ServerInfo.Name != "ai-filesystem-access" || !strings.Contains(init.Instructions, "default-deny") {
 		t.Fatalf("init: %+v", init)
 	}
 }
@@ -218,7 +218,7 @@ func TestHTTPTransportAuth(t *testing.T) {
 	if c := post("", "", ""); c != 401 {
 		t.Fatalf("no token: %d", c)
 	}
-	if c := post("fmcp_wrong", "", ""); c != 401 {
+	if c := post("afa_wrong", "", ""); c != 401 {
 		t.Fatalf("bad token: %d", c)
 	}
 	if c := post(tokA, "evil.example.com", ""); c != 403 {

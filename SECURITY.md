@@ -1,6 +1,6 @@
 # Security
 
-files-mcp treats filesystem access as a privileged capability. This document
+ai-filesystem-access treats filesystem access as a privileged capability. This document
 is the threat model, the list of controls, and — just as important — the
 limits of what the service can guarantee.
 
@@ -8,12 +8,12 @@ limits of what the service can guarantee.
 
 Please **do not open a public issue**. Report it privately through
 [GitHub private vulnerability reporting](https://github.com/mborchuk/ai-filesystem-access/security/advisories/new)
-(Security tab → "Report a vulnerability"). Include the files-mcp version, OS,
+(Security tab → "Report a vulnerability"). Include the ai-filesystem-access version, OS,
 configuration (redacted) and steps to reproduce. You can expect an
 acknowledgement within a week; fixes are released as soon as practical and
 credited in the advisory unless you prefer otherwise.
 
-Supported versions: only the latest release (currently 0.1.x)
+Supported versions: only the latest release (currently 0.2.x)
 receives security fixes.
 
 ## Assets
@@ -21,7 +21,7 @@ receives security fixes.
 - Contents and metadata of the user's files.
 - Credentials and secrets on disk (SSH/GPG keys, cloud credentials, `.env`,
   browser profiles, password stores).
-- files-mcp's own configuration (the policy), audit log and approval store.
+- ai-filesystem-access's own configuration (the policy), audit log and approval store.
 
 ## Trust boundaries and threat model
 
@@ -132,7 +132,7 @@ client** that can only interact through MCP.
 
 ### Approvals
 - The AI can only create a pending request. The human approves it with
-  `files-mcp approvals approve <id>`, which **requires an interactive
+  `ai-filesystem-access approvals approve <id>`, which **requires an interactive
   terminal** and an explicit `yes`; there is no bypass flag.
 - An approval is bound (SHA-256) to the client, operation, resolved paths and
   parameters (e.g. content hash, entry count), expires after `approvals.ttl`,
@@ -179,16 +179,16 @@ client** that can only interact through MCP.
 ## Known limitations (read these)
 
 1. **Agents with their own shell or file tools are not constrained by
-   files-mcp.** Claude Code, Codex, Kiro and similar agents can run shell
+   ai-filesystem-access.** Claude Code, Codex, Kiro and similar agents can run shell
    commands or use built-in file tools as the same OS user. Such an agent
-   could read files directly or edit the files-mcp configuration. files-mcp
+   could read files directly or edit the ai-filesystem-access configuration. ai-filesystem-access
    only governs access *through MCP*. Use the host's own permission system
    (sandboxing, deny rules for its built-in file/shell tools, and denying
-   access to the files-mcp config directory) in addition to files-mcp. The
+   access to the ai-filesystem-access config directory) in addition to ai-filesystem-access. The
    interactive-terminal requirement for approvals and grants raises the bar
    but cannot stop a same-user agent that controls a pseudo-terminal.
 2. **Data that the AI has legitimately read can be written elsewhere.**
-   files-mcp prevents copying/moving sensitive files to unprotected names, but
+   ai-filesystem-access prevents copying/moving sensitive files to unprotected names, but
    cannot track data flowing through the model (e.g. read a granted `.env`
    and `write_file` its contents into `notes.txt`). Treat `allow_sensitive`
    as "the model will know these secrets".
@@ -209,7 +209,7 @@ client** that can only interact through MCP.
    between the final identity/mtime re-check and the rename (microseconds);
    (b) directory moves and moves on filesystems without hard-link support use
    check-then-rename, so a destination created concurrently could be
-   replaced; (c) a crash can leave a `.files-mcp-*.tmp` file in an authorized
+   replaced; (c) a crash can leave a `.ai-filesystem-access-*.tmp` file in an authorized
    directory.
 7. **stdio payload size:** the JSON-RPC message is decoded by the SDK before
    size limits are applied, so very large stdio messages consume memory
@@ -221,7 +221,7 @@ client** that can only interact through MCP.
    files) — add `sensitive.exceptions` — and can't recognize secrets in files
    with innocuous names.
 10. **No remote/multi-user deployment.** ChatGPT web connectors require a
-    public HTTPS endpoint; files-mcp deliberately does not offer one.
+    public HTTPS endpoint; ai-filesystem-access deliberately does not offer one.
 
 ## Security testing
 

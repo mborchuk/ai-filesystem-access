@@ -31,7 +31,7 @@ jobs:
         if: runner.os == 'Windows'
         run: go test -count=1 ./...
       - name: build
-        run: go build -trimpath -o bin/ ./cmd/files-mcp
+        run: go build -trimpath -o bin/ ./cmd/ai-filesystem-access
   vuln:
     runs-on: ubuntu-latest
     steps:

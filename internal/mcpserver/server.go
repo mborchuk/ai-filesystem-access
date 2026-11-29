@@ -16,10 +16,10 @@ import (
 )
 
 // Version is the server version reported to MCP clients.
-var Version = "0.1.1"
+var Version = "0.2.0"
 
 // Instructions are sent to clients during initialization.
-const Instructions = `files-mcp provides policy-controlled access to the user's local filesystem.
+const Instructions = `ai-filesystem-access provides policy-controlled access to the user's local filesystem.
 - Access is default-deny. Call get_permissions first to see which directories and operations this client may use, and check_access to test a specific path/operation.
 - Paths may be absolute, start with ~/, or be relative to this client's base directory.
 - Before modifying a file you have read, pass the sha256 from read_file as expected_sha256 so concurrent changes are detected.
@@ -30,7 +30,7 @@ const Instructions = `files-mcp provides policy-controlled access to the user's 
 
 // New builds an MCP server bound to clientID. transport is "stdio" or "http".
 func New(svc *fsops.Service, clientID, transport string) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "files-mcp", Title: "files-mcp (policy-controlled filesystem)", Version: Version},
+	s := mcp.NewServer(&mcp.Implementation{Name: "ai-filesystem-access", Title: "ai-filesystem-access (policy-controlled filesystem)", Version: Version},
 		&mcp.ServerOptions{Instructions: Instructions})
 	b := &binder{clientID: clientID, transport: transport}
 	registerTools(s, svc, b)
@@ -143,7 +143,7 @@ func registerTools(s *mcp.Server, svc *fsops.Service, b *binder) {
 
 	// ---- administrative (self-service, non-privileged) ----
 	add(s, b, &mcp.Tool{Name: "request_permission", Annotations: ann(additive, "Request more access", false),
-		Description: "Ask the user for additional access to a directory. This only records a request; nothing changes until the user approves it in a terminal with `files-mcp approvals approve <id>`."},
+		Description: "Ask the user for additional access to a directory. This only records a request; nothing changes until the user approves it in a terminal with `ai-filesystem-access approvals approve <id>`."},
 		svc.RequestPermission)
 	add(s, b, &mcp.Tool{Name: "get_audit_summary", Annotations: ann(readOnly, "My audit summary", true),
 		Description: "Summarize this client's own recent audit events (counts by operation and decision, recent denials)."},

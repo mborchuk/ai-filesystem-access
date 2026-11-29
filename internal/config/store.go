@@ -14,39 +14,74 @@ import (
 	"time"
 )
 
-// Locations identifies the files owned by files-mcp. All of them are hard
+// Locations identifies the files owned by ai-filesystem-access. All of them are hard
 // security boundaries: no MCP operation may read or modify them.
 type Locations struct {
 	ConfigFile string // config.yaml
 	ConfigDir  string // directory containing config.yaml and backups/
 	StateDir   string // audit/ and approvals/
+	// Legacy is true when the configuration was found only in the pre-0.2
+	// "files-mcp" location; `ai-filesystem-access config migrate` moves it.
+	Legacy bool
 }
 
 // EnvConfig overrides the configuration file location.
-const EnvConfig = "FILES_MCP_CONFIG"
+const EnvConfig = "AI_FILESYSTEM_ACCESS_CONFIG"
 
 // EnvState overrides the state directory location.
-const EnvState = "FILES_MCP_STATE_DIR"
+const EnvState = "AI_FILESYSTEM_ACCESS_STATE_DIR"
+
+// Names used before the project was renamed (0.1.x). They are still read so
+// that existing installations keep working until they are migrated.
+const (
+	LegacyEnvConfig = "FILES_MCP_CONFIG"
+	LegacyEnvState  = "FILES_MCP_STATE_DIR"
+	LegacyDirName   = "files-mcp"
+	DirName         = "ai-filesystem-access"
+)
+
+func getenv(name, legacy string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return os.Getenv(legacy)
+}
+
+// DefaultConfigDir returns the OS default configuration directory.
+func DefaultConfigDir() (current, legacy string, err error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", "", fmt.Errorf("cannot determine user config dir: %w", err)
+	}
+	return filepath.Join(base, DirName), filepath.Join(base, LegacyDirName), nil
+}
 
 // DefaultLocations resolves configuration and state locations. An explicit
 // config path (flag) wins over the environment, which wins over the OS default.
+// When only the legacy default directory exists, it is used (Legacy=true).
 func DefaultLocations(explicitConfig string) (Locations, error) {
+	legacy := false
 	cfg := explicitConfig
 	if cfg == "" {
-		cfg = os.Getenv(EnvConfig)
+		cfg = getenv(EnvConfig, LegacyEnvConfig)
 	}
 	if cfg == "" {
-		base, err := os.UserConfigDir()
+		cur, old, err := DefaultConfigDir()
 		if err != nil {
-			return Locations{}, fmt.Errorf("cannot determine user config dir: %w", err)
+			return Locations{}, err
 		}
-		cfg = filepath.Join(base, "files-mcp", "config.yaml")
+		cfg = filepath.Join(cur, "config.yaml")
+		if _, err := os.Stat(cur); errors.Is(err, fs.ErrNotExist) {
+			if _, err := os.Stat(filepath.Join(old, "config.yaml")); err == nil {
+				cfg, legacy = filepath.Join(old, "config.yaml"), true
+			}
+		}
 	}
 	cfg, err := filepath.Abs(cfg)
 	if err != nil {
 		return Locations{}, err
 	}
-	state := os.Getenv(EnvState)
+	state := getenv(EnvState, LegacyEnvState)
 	if state == "" {
 		state = filepath.Join(filepath.Dir(cfg), "state")
 	}
@@ -54,7 +89,25 @@ func DefaultLocations(explicitConfig string) (Locations, error) {
 	if err != nil {
 		return Locations{}, err
 	}
-	return Locations{ConfigFile: cfg, ConfigDir: filepath.Dir(cfg), StateDir: state}, nil
+	return Locations{ConfigFile: cfg, ConfigDir: filepath.Dir(cfg), StateDir: state, Legacy: legacy}, nil
+}
+
+// MigrateLegacyDir renames the legacy default configuration directory to the
+// current one. It refuses when the current directory already exists, so it
+// never merges or overwrites anything. Both live under the same parent, so
+// the rename is atomic.
+func MigrateLegacyDir() (from, to string, err error) {
+	cur, old, err := DefaultConfigDir()
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := os.Stat(cur); err == nil {
+		return old, cur, fmt.Errorf("%s already exists; nothing was moved", cur)
+	}
+	if _, err := os.Stat(old); err != nil {
+		return old, cur, fmt.Errorf("no legacy configuration at %s", old)
+	}
+	return old, cur, os.Rename(old, cur)
 }
 
 // ErrInsecurePermissions is returned when config files are writable by

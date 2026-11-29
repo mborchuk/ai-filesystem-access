@@ -406,8 +406,8 @@ func (o *op) requireApproval(triggers []string, operation string, paths []string
 		}
 		o.ev.ApprovalID = r.ID
 		return &Error{Code: CodeApprovalRequired,
-			Message: fmt.Sprintf("this operation requires approval by the user (%v). Ask the user to review and approve it in a terminal with: files-mcp approvals approve %s — then retry the same call with approval_id=%q. Approval cannot be granted through MCP.", triggers, r.ID, r.ID),
-			Details: map[string]any{"approval_id": r.ID, "triggers": triggers, "expires": r.Expires.Format(time.RFC3339), "command": "files-mcp approvals approve " + r.ID}}
+			Message: fmt.Sprintf("this operation requires approval by the user (%v). Ask the user to review and approve it in a terminal with: ai-filesystem-access approvals approve %s — then retry the same call with approval_id=%q. Approval cannot be granted through MCP.", triggers, r.ID, r.ID),
+			Details: map[string]any{"approval_id": r.ID, "triggers": triggers, "expires": r.Expires.Format(time.RFC3339), "command": "ai-filesystem-access approvals approve " + r.ID}}
 	}
 	o.ev.ApprovalID = approvalID
 	if err := o.s.approvals.Consume(approvalID, o.c.ClientID, binding); err != nil {

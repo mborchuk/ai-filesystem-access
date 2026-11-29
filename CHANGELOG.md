@@ -1,18 +1,31 @@
 # Changelog
 
-## 0.1.1 — 2026-11-29
+## 0.2.0 — 2026-11-29
 
-- The repository is now `github.com/mborchuk/ai-filesystem-access`, and the Go
-  module path changed to match. Install with
-  `go install github.com/mborchuk/ai-filesystem-access/cmd/files-mcp@latest`.
-  The binary, its commands, configuration and state locations are unchanged
-  (`files-mcp`), so existing AI client configurations keep working.
-- `v0.1.0` declares the old module path and cannot be installed with
-  `go install` from the renamed repository; use 0.1.1 or later.
+Renamed from **files-mcp** to **ai-filesystem-access**. This is a breaking change
+for existing installations; nothing about the permission model changed.
+
+- Repository: `github.com/mborchuk/ai-filesystem-access`; Go module path to match.
+  Install with
+  `go install github.com/mborchuk/ai-filesystem-access/cmd/ai-filesystem-access@latest`.
+- Binary and CLI: `ai-filesystem-access` (was `files-mcp`). Update the `command`
+  of each AI client's server entry; the server entry name (`files`) and tool
+  names are unchanged.
+- MCP server name reported to clients: `ai-filesystem-access`.
+- Configuration directory: `os.UserConfigDir()/ai-filesystem-access/`. If only the
+  old `files-mcp/` directory exists it is still used, with a warning;
+  `ai-filesystem-access config migrate` moves it.
+- Environment variables: `AI_FILESYSTEM_ACCESS_CONFIG` and
+  `AI_FILESYSTEM_ACCESS_STATE_DIR`; the old `FILES_MCP_*` names are still read.
+- New HTTP tokens start with `afa_`; existing tokens keep working.
+- Client config backups are named `*.ai-filesystem-access-backup-*`;
+  `setup --rollback` also finds `*.files-mcp-backup-*` backups.
+- `v0.1.0` declares the old module path and cannot be installed with `go install`
+  from the renamed repository.
 
 ## 0.1.0 — 2026-11-29
 
-First release.
+First release, published as files-mcp.
 
 - Filesystem engine with 19 MCP tools (read, write, self-service admin).
 - Default-deny authorization: per-client, per-directory rules; profiles
@@ -21,7 +34,7 @@ First release.
 - Physical path resolution with symlink hop tracking; Windows path syntax
   validation; `os.Root`-scoped operations with identity verification (TOCTOU).
 - Sensitive-file protection with explicit `allow_sensitive` grants and
-  anti-laundering checks; hard boundaries for files-mcp's own state.
+  anti-laundering checks; hard boundaries for ai-filesystem-access's own state.
 - Atomic writes, optimistic concurrency (`expected_sha256`), no-clobber
   create/move/rename, guarded recursive delete.
 - Out-of-band approval workflow and permission requests via the CLI.

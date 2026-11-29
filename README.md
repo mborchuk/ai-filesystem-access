@@ -1,10 +1,10 @@
-# files-mcp
+# ai-filesystem-access
 
 [![ci](https://github.com/mborchuk/ai-filesystem-access/actions/workflows/ci.yml/badge.svg)](https://github.com/mborchuk/ai-filesystem-access/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/mborchuk/ai-filesystem-access.svg)](https://pkg.go.dev/github.com/mborchuk/ai-filesystem-access)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**ai-filesystem-access** provides `files-mcp`: policy-controlled local filesystem access for AI assistants, over the Model
+Policy-controlled local filesystem access for AI assistants, over the Model
 Context Protocol (MCP). One filesystem engine, one authorization model, many
 AI clients — Claude Desktop, Claude Code, Kiro IDE/CLI, Codex and any other
 MCP client.
@@ -18,26 +18,26 @@ audit log. It never executes code.
 
 ## Quick start
 
-Install with Go 1.27+ (puts `files-mcp` in `$(go env GOPATH)/bin`):
+Install with Go 1.27+ (puts `ai-filesystem-access` in `$(go env GOPATH)/bin`):
 
 ```bash
-go install github.com/mborchuk/ai-filesystem-access/cmd/files-mcp@latest
+go install github.com/mborchuk/ai-filesystem-access/cmd/ai-filesystem-access@latest
 ```
 
 Or build from source:
 
 ```bash
 git clone https://github.com/mborchuk/ai-filesystem-access.git && cd ai-filesystem-access
-make build && sudo install -m 0755 bin/files-mcp /usr/local/bin/
+make build && sudo install -m 0755 bin/ai-filesystem-access /usr/local/bin/
 ```
 
 Then:
 
 ```bash
-files-mcp init
-files-mcp clients add claude-desktop
-files-mcp permissions grant --client claude-desktop --path ~/Work --access read_write
-files-mcp setup claude-desktop --apply      # backup + preview + confirm; then restart Claude Desktop
+ai-filesystem-access init
+ai-filesystem-access clients add claude-desktop
+ai-filesystem-access permissions grant --client claude-desktop --path ~/Work --access read_write
+ai-filesystem-access setup claude-desktop --apply      # backup + preview + confirm; then restart Claude Desktop
 ```
 
 Then ask the assistant to "call get_permissions" to see what it may do.
@@ -46,21 +46,21 @@ Then ask the assistant to "call get_permissions" to see what it may do.
 
 Every client follows the same three steps:
 
-1. Create a files-mcp client identity: `files-mcp clients add <id>`
-2. Grant it directories: `files-mcp permissions grant --client <id> --path <dir> --access <profile>`
-3. Register the server in the AI client so it runs `files-mcp serve --client <id>`
+1. Create a ai-filesystem-access client identity: `ai-filesystem-access clients add <id>`
+2. Grant it directories: `ai-filesystem-access permissions grant --client <id> --path <dir> --access <profile>`
+3. Register the server in the AI client so it runs `ai-filesystem-access serve --client <id>`
 
-`files-mcp setup <platform>` prints the exact command or config entry for your
+`ai-filesystem-access setup <platform>` prints the exact command or config entry for your
 machine, using the absolute path of the installed binary. The examples below
-assume `/usr/local/bin/files-mcp`. Use a different `<id>` per client if you
+assume `/usr/local/bin/ai-filesystem-access`. Use a different `<id>` per client if you
 want different permissions for each.
 
 ### Claude Desktop (macOS, Windows)
 
 ```bash
-files-mcp clients add claude-desktop
-files-mcp permissions grant --client claude-desktop --path ~/Work --access read_write
-files-mcp setup claude-desktop --apply    # backs up, previews, asks before writing
+ai-filesystem-access clients add claude-desktop
+ai-filesystem-access permissions grant --client claude-desktop --path ~/Work --access read_write
+ai-filesystem-access setup claude-desktop --apply    # backs up, previews, asks before writing
 ```
 
 Or add it by hand (Settings → Developer → Edit Config). The file is
@@ -71,21 +71,21 @@ Or add it by hand (Settings → Developer → Edit Config). The file is
 {
   "mcpServers": {
     "files": {
-      "command": "/usr/local/bin/files-mcp",
+      "command": "/usr/local/bin/ai-filesystem-access",
       "args": ["serve", "--client", "claude-desktop"]
     }
   }
 }
 ```
 
-Fully quit and restart Claude Desktop. Undo with `files-mcp setup claude-desktop --rollback`.
+Fully quit and restart Claude Desktop. Undo with `ai-filesystem-access setup claude-desktop --rollback`.
 
 ### Claude Code (CLI)
 
 ```bash
-files-mcp clients add claude-code
-files-mcp permissions grant --client claude-code --path ~/Work --access read_write
-claude mcp add --scope user files -- /usr/local/bin/files-mcp serve --client claude-code
+ai-filesystem-access clients add claude-code
+ai-filesystem-access permissions grant --client claude-code --path ~/Work --access read_write
+claude mcp add --scope user files -- /usr/local/bin/ai-filesystem-access serve --client claude-code
 claude mcp get files                      # check it's registered
 ```
 
@@ -95,9 +95,9 @@ Remove with `claude mcp remove files --scope user`.
 ### Kiro IDE
 
 ```bash
-files-mcp clients add kiro
-files-mcp permissions grant --client kiro --path ~/Work/project-a --access read_write_no_delete
-files-mcp setup kiro --apply              # edits ~/.kiro/settings/mcp.json with a backup
+ai-filesystem-access clients add kiro
+ai-filesystem-access permissions grant --client kiro --path ~/Work/project-a --access read_write_no_delete
+ai-filesystem-access setup kiro --apply              # edits ~/.kiro/settings/mcp.json with a backup
 ```
 
 Or edit `~/.kiro/settings/mcp.json` (all workspaces) or
@@ -108,7 +108,7 @@ palette with "Kiro: Open user MCP config (JSON)":
 {
   "mcpServers": {
     "files": {
-      "command": "/usr/local/bin/files-mcp",
+      "command": "/usr/local/bin/ai-filesystem-access",
       "args": ["serve", "--client", "kiro"],
       "disabled": false,
       "autoApprove": []
@@ -123,9 +123,9 @@ run without Kiro asking you first.
 ### Kiro CLI
 
 ```bash
-files-mcp clients add kiro-cli
-files-mcp permissions grant --client kiro-cli --path ~/Work/project-a --access read_only
-kiro-cli mcp add --name files --scope global --command /usr/local/bin/files-mcp \
+ai-filesystem-access clients add kiro-cli
+ai-filesystem-access permissions grant --client kiro-cli --path ~/Work/project-a --access read_only
+kiro-cli mcp add --name files --scope global --command /usr/local/bin/ai-filesystem-access \
   --args serve --args --client --args kiro-cli
 ```
 
@@ -137,9 +137,9 @@ tools: `kiro-cli chat --no-interactive --trust-tools=@files "…"`.
 ### OpenAI Codex (CLI and IDE extension)
 
 ```bash
-files-mcp clients add codex
-files-mcp permissions grant --client codex --path ~/Work/project-a --access read_only
-codex mcp add files -- /usr/local/bin/files-mcp serve --client codex
+ai-filesystem-access clients add codex
+ai-filesystem-access permissions grant --client codex --path ~/Work/project-a --access read_only
+codex mcp add files -- /usr/local/bin/ai-filesystem-access serve --client codex
 codex mcp get files                       # check it's registered
 ```
 
@@ -148,7 +148,7 @@ extension share:
 
 ```toml
 [mcp_servers.files]
-command = "/usr/local/bin/files-mcp"
+command = "/usr/local/bin/ai-filesystem-access"
 args = ["serve", "--client", "codex"]
 ```
 
@@ -156,15 +156,15 @@ args = ["serve", "--client", "codex"]
 
 Most clients accept the same JSON shape as Claude Desktop. Point `command`
 at the binary and set `args` to `["serve", "--client", "<id>"]`. Run
-`files-mcp setup generic` to print it.
+`ai-filesystem-access setup generic` to print it.
 
 ### Clients that only support HTTP
 
 ```bash
-files-mcp clients add my-tool
-files-mcp permissions grant --client my-tool --path ~/Work/shared --access read_only
-files-mcp clients token-create my-tool    # prints the token once
-files-mcp serve --transport http --listen 127.0.0.1:8765
+ai-filesystem-access clients add my-tool
+ai-filesystem-access permissions grant --client my-tool --path ~/Work/shared --access read_only
+ai-filesystem-access clients token-create my-tool    # prints the token once
+ai-filesystem-access serve --transport http --listen 127.0.0.1:8765
 ```
 
 Configure the client with URL `http://127.0.0.1:8765/` and the header
@@ -173,16 +173,16 @@ Configure the client with URL `http://127.0.0.1:8765/` and the header
 ### ChatGPT (web/desktop connectors): not supported
 
 ChatGPT connectors need a public HTTPS server with OAuth and cannot start a
-local server. files-mcp deliberately offers neither. Use Codex instead.
+local server. ai-filesystem-access deliberately offers neither. Use Codex instead.
 
 ### Notes for every client
 
 - If the config file isn't in the default location, add
-  `"--config", "/path/to/config.yaml"` to `args`, or set `FILES_MCP_CONFIG`
+  `"--config", "/path/to/config.yaml"` to `args`, or set `AI_FILESYSTEM_ACCESS_CONFIG`
   in the server's environment.
 - `CLIENT_UNKNOWN` on every call means the `--client` id has no entry: run
-  `files-mcp clients add <id>`.
-- Run `files-mcp doctor` to check the setup, and `files-mcp audit list` to see
+  `ai-filesystem-access clients add <id>`.
+- Run `ai-filesystem-access doctor` to check the setup, and `ai-filesystem-access audit list` to see
   what each client did.
 - Tested status per platform is in [PLATFORMS.md](PLATFORMS.md).
 
@@ -232,7 +232,7 @@ Reference: [MCP_TOOLS.md](MCP_TOOLS.md).
 
 ## Important limitation
 
-files-mcp governs access **through MCP only**. Agents that also have their own
+ai-filesystem-access governs access **through MCP only**. Agents that also have their own
 shell or file tools (Claude Code, Codex, Kiro) can bypass it as the same OS
 user; restrict those tools in the agent's own settings. See SECURITY.md.
 
@@ -245,6 +245,6 @@ not as public issues.
 
 ## Status
 
-Version 0.1.0 — first release. The test suite runs in CI on Linux, macOS and
+Version 0.2.0. The test suite runs in CI on Linux, macOS and
 Windows. Not yet recommended as the sole control for production use; see
 SECURITY.md and CHANGELOG.md.

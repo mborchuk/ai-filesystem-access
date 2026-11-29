@@ -108,3 +108,49 @@ func TestExampleConfigsAreValid(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyLocationFallbackAndMigration(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", base) // Linux
+	t.Setenv("HOME", base)            // macOS: ~/Library/Application Support
+	t.Setenv("AppData", base)         // Windows
+	t.Setenv(EnvConfig, "")
+	t.Setenv(LegacyEnvConfig, "")
+	t.Setenv(EnvState, "")
+	t.Setenv(LegacyEnvState, "")
+	cur, old, err := DefaultConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nothing exists: the new location is used.
+	loc, _ := DefaultLocations("")
+	if loc.Legacy || loc.ConfigDir != cur {
+		t.Fatalf("fresh install: %+v", loc)
+	}
+	// Only the legacy directory exists: it is used and flagged.
+	os.MkdirAll(old, 0o700)
+	os.WriteFile(filepath.Join(old, "config.yaml"), []byte("version: 1\n"), 0o600)
+	loc, _ = DefaultLocations("")
+	if !loc.Legacy || loc.ConfigDir != old {
+		t.Fatalf("legacy install: %+v", loc)
+	}
+	// The legacy environment variable is honoured.
+	t.Setenv(LegacyEnvConfig, filepath.Join(base, "x", "config.yaml"))
+	if loc, _ = DefaultLocations(""); loc.ConfigFile != filepath.Join(base, "x", "config.yaml") {
+		t.Fatalf("legacy env: %+v", loc)
+	}
+	t.Setenv(LegacyEnvConfig, "")
+	// Migration moves the directory and then refuses to run again.
+	if _, _, err := MigrateLegacyDir(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cur, "config.yaml")); err != nil {
+		t.Fatal("not migrated")
+	}
+	if loc, _ = DefaultLocations(""); loc.Legacy || loc.ConfigDir != cur {
+		t.Fatalf("after migration: %+v", loc)
+	}
+	if _, _, err := MigrateLegacyDir(); err == nil {
+		t.Fatal("second migration should refuse")
+	}
+}

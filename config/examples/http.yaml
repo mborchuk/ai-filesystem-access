@@ -1,7 +1,7 @@
 # Loopback HTTP client. Create the token with:
-#   files-mcp clients token-create my-tool
+#   ai-filesystem-access clients token-create my-tool
 # (the CLI stores only its SHA-256 here), then run:
-#   files-mcp serve --transport http --listen 127.0.0.1:8765
+#   ai-filesystem-access serve --transport http --listen 127.0.0.1:8765
 version: 1
 defaults: {access: deny}
 clients:

@@ -3,7 +3,7 @@
 Requirements: Go 1.27+ (see `go.mod`). `make vuln` fetches govulncheck on demand.
 
 ```bash
-make build        # bin/files-mcp
+make build        # bin/ai-filesystem-access
 make test         # all tests
 make race         # all tests with the race detector
 make vet          # go vet for the host, linux and windows
@@ -16,7 +16,7 @@ make cross        # release binaries for all platforms
 ## Layout
 
 ```
-cmd/files-mcp/          entry point
+cmd/ai-filesystem-access/          entry point
 internal/config/        schema, validation, load/save, hot reload
 internal/pathsec/       input validation, physical resolution, identity
 internal/policy/        authorization engine, profiles, sensitive patterns
@@ -51,9 +51,9 @@ code under test inspects platform configs.
 ## Manual testing against a client
 
 Create a throwaway config (mode 0600) that grants a temp directory, then point
-a client at `bin/files-mcp serve --client test --config <that file>`. The MCP
+a client at `bin/ai-filesystem-access serve --client test --config <that file>`. The MCP
 Inspector works too:
-`npx @modelcontextprotocol/inspector bin/files-mcp serve --client test --config <file>`.
+`npx @modelcontextprotocol/inspector bin/ai-filesystem-access serve --client test --config <file>`.
 
 ## Adding a tool
 

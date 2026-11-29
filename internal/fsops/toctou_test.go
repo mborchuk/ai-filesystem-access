@@ -108,7 +108,7 @@ func TestTOCTOUWriteDetectsReplacement(t *testing.T) {
 	// No temp files left behind.
 	ents, _ := os.ReadDir(e.P("work"))
 	for _, en := range ents {
-		if strings.HasPrefix(en.Name(), ".files-mcp-") {
+		if strings.HasPrefix(en.Name(), ".ai-filesystem-access-") {
 			t.Fatalf("leftover temp file %s", en.Name())
 		}
 	}

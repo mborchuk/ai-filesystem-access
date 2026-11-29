@@ -78,7 +78,7 @@ func (d *Decision) GoverningRule() map[string]any {
 		return nil
 	}
 	if d.Rule.Protected {
-		return map[string]any{"path": "(files-mcp protected location)", "access": "deny"}
+		return map[string]any{"path": "(ai-filesystem-access protected location)", "access": "deny"}
 	}
 	return map[string]any{"path": d.Rule.Path, "access": string(d.Rule.Access)}
 }
@@ -92,7 +92,7 @@ func (e *Engine) Snapshot(clientID string) *Snapshot {
 	cfg, err := e.loader.Get()
 	s := &Snapshot{ClientID: clientID, Fold: pathsec.DefaultCaseInsensitive()}
 	if err != nil {
-		d := deny(CodeConfigInvalid, "configuration could not be loaded; all access is denied until it is fixed (run `files-mcp config validate`)")
+		d := deny(CodeConfigInvalid, "configuration could not be loaded; all access is denied until it is fixed (run `ai-filesystem-access config validate`)")
 		s.Err = &d
 		return s
 	}
@@ -189,7 +189,7 @@ func (s *Snapshot) Decide(op Operation, res *pathsec.Resolved) Decision {
 	comps := res.Comps
 	for _, p := range s.Protected {
 		if _, ok := s.match(p, comps); ok {
-			return Decision{Code: CodeHardBoundary, Reason: "path is inside a files-mcp protected location (configuration, audit log or approvals) and can never be accessed through MCP", Rule: p}
+			return Decision{Code: CodeHardBoundary, Reason: "path is inside a ai-filesystem-access protected location (configuration, audit log or approvals) and can never be accessed through MCP", Rule: p}
 		}
 	}
 	d := s.governing(comps)

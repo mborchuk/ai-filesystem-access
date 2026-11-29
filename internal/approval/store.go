@@ -2,8 +2,8 @@
 // workflow for destructive operations and permission requests.
 //
 // An AI client can only *create* pending requests. Approval happens out of
-// band, by the human, through the files-mcp CLI on an interactive terminal.
-// The approval store lives inside the files-mcp state directory, which is a
+// band, by the human, through the ai-filesystem-access CLI on an interactive terminal.
+// The approval store lives inside the ai-filesystem-access state directory, which is a
 // hard boundary that no MCP operation can read or write. An approval is bound
 // to the exact client, operation, resolved paths and parameters (a SHA-256
 // binding) and can be consumed exactly once before it expires. No

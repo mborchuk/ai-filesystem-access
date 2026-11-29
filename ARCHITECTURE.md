@@ -1,6 +1,6 @@
 # Architecture
 
-files-mcp is one filesystem engine with one authorization model, exposed to
+ai-filesystem-access is one filesystem engine with one authorization model, exposed to
 many AI clients through the Model Context Protocol (MCP).
 
 ```
@@ -29,7 +29,7 @@ many AI clients through the Model Context Protocol (MCP).
                 Local filesystem (macOS · Linux · Windows)
 
  Admin plane    internal/cli + internal/config + internal/platform
-                  files-mcp init/config/clients/permissions/approvals/audit/setup/doctor
+                  ai-filesystem-access init/config/clients/permissions/approvals/audit/setup/doctor
                   (never reachable through MCP)
 ```
 
@@ -37,7 +37,7 @@ many AI clients through the Model Context Protocol (MCP).
 
 | Package | Responsibility | Depends on |
 |---|---|---|
-| `cmd/files-mcp` | Entry point | `cli` |
+| `cmd/ai-filesystem-access` | Entry point | `cli` |
 | `internal/cli` | Server launch and trusted administration commands | everything |
 | `internal/mcpserver` | MCP tool registration, stdio and loopback HTTP transports, token auth, runtime wiring | `fsops`, SDK |
 | `internal/fsops` | The filesystem engine: every operation, limits, atomic writes, concurrency checks, approval enforcement | `pathsec`, `policy`, `audit`, `approval` |
@@ -106,9 +106,9 @@ Every `fsops` method follows the same steps (see `internal/fsops/service.go`):
 
 | Data | Default location | Notes |
 |---|---|---|
-| Configuration | `os.UserConfigDir()/files-mcp/config.yaml` (macOS: `~/Library/Application Support/files-mcp/`, Linux: `~/.config/files-mcp/`, Windows: `%AppData%\files-mcp\`) | Override with `--config` or `FILES_MCP_CONFIG` |
+| Configuration | `os.UserConfigDir()/ai-filesystem-access/config.yaml` (macOS: `~/Library/Application Support/ai-filesystem-access/`, Linux: `~/.config/ai-filesystem-access/`, Windows: `%AppData%\ai-filesystem-access\`) | Override with `--config` or `AI_FILESYSTEM_ACCESS_CONFIG` |
 | Config backups | `<config dir>/backups/` | Written before every CLI change |
-| Audit log | `<config dir>/state/audit/audit.jsonl` (+ rotated files) | Override state dir with `FILES_MCP_STATE_DIR` |
+| Audit log | `<config dir>/state/audit/audit.jsonl` (+ rotated files) | Override state dir with `AI_FILESYSTEM_ACCESS_STATE_DIR` |
 | Approval requests | `<config dir>/state/approvals/` | One JSON file per request |
 
 The configuration directory and state directory are **hard boundaries**:

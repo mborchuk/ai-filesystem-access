@@ -1,4 +1,4 @@
-// Command files-mcp is a policy-controlled filesystem MCP server and its
+// Command ai-filesystem-access is a policy-controlled filesystem MCP server and its
 // administration CLI.
 package main
 

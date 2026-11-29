@@ -1,11 +1,11 @@
 # Platform compatibility
 
-files-mcp is a standard MCP server (official Go SDK v1.8.0; protocol versions
+ai-filesystem-access is a standard MCP server (official Go SDK v1.8.0; protocol versions
 2024-11-05 through 2026-07-28; tools capability only). Integrations differ in
 transport and in how the server is registered.
 
 **Status legend:** **Tested** = an AI client connected, discovered the tools
-and made allowed and denied calls, verified independently in the files-mcp
+and made allowed and denied calls, verified independently in the ai-filesystem-access
 audit log. **Config verified** = the platform's own CLI parsed our
 configuration, but no tool call was made. **Documented** = configuration based
 on official docs, not exercised here. **Not supported** = no safe integration.
@@ -30,29 +30,29 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 - Config: macOS `~/Library/Application Support/Claude/claude_desktop_config.json`,
   Windows `%APPDATA%\Claude\claude_desktop_config.json` (Settings → Developer →
   Edit Config). No official Linux build.
-- Setup: `files-mcp setup claude-desktop` prints the entry;
-  `files-mcp setup claude-desktop --apply` merges it (backup, preview,
+- Setup: `ai-filesystem-access setup claude-desktop` prints the entry;
+  `ai-filesystem-access setup claude-desktop --apply` merges it (backup, preview,
   interactive confirmation, other servers preserved, refuses a name clash
   unless `--replace`). Fully quit and restart Claude Desktop.
 - Entry:
   ```json
-  {"mcpServers": {"files": {"command": "/usr/local/bin/files-mcp", "args": ["serve", "--client", "claude-desktop"]}}}
+  {"mcpServers": {"files": {"command": "/usr/local/bin/ai-filesystem-access", "args": ["serve", "--client", "claude-desktop"]}}}
   ```
 - Troubleshooting: logs in `~/Library/Logs/Claude/mcp*.log` (macOS) or
   `%APPDATA%\Claude\logs` (Windows). Use an absolute `command` path. If every
-  call returns `CLIENT_UNKNOWN`, run `files-mcp clients add claude-desktop`.
+  call returns `CLIENT_UNKNOWN`, run `ai-filesystem-access clients add claude-desktop`.
 - Remote "custom connectors" require a public HTTPS server and are not used.
 - Docs: https://modelcontextprotocol.io/docs/develop/connect-local-servers
 
 ## Claude Code
 
-- Setup (user scope): `claude mcp add --scope user files -- /usr/local/bin/files-mcp serve --client claude-code`
-  (`files-mcp setup claude-code` prints this). Project scope writes `.mcp.json`
+- Setup (user scope): `claude mcp add --scope user files -- /usr/local/bin/ai-filesystem-access serve --client claude-code`
+  (`ai-filesystem-access setup claude-code` prints this). Project scope writes `.mcp.json`
   and requires per-user approval in Claude Code.
-- Claude Code also has built-in Read/Write/Bash tools that files-mcp does not
-  govern. If files-mcp should be the *only* file access path, restrict those in
+- Claude Code also has built-in Read/Write/Bash tools that ai-filesystem-access does not
+  govern. If ai-filesystem-access should be the *only* file access path, restrict those in
   Claude Code's permission settings (e.g. deny `Bash`, `Read`, `Edit`, `Write`
-  or scope them), and deny access to the files-mcp config directory.
+  or scope them), and deny access to the ai-filesystem-access config directory.
 - Allowing the tools without prompts: `--allowedTools mcp__files` (or
   per-tool `mcp__files__read_file`).
 - Docs: https://code.claude.com/docs/en/mcp
@@ -62,16 +62,16 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 - Config: user `~/.kiro/settings/mcp.json` or workspace
   `<workspace>/.kiro/settings/mcp.json`. Precedence: custom agent
   `mcpServers` > workspace file > user file.
-- Setup: `files-mcp setup kiro` (prints) / `--apply` (user file, with backup).
+- Setup: `ai-filesystem-access setup kiro` (prints) / `--apply` (user file, with backup).
 - Entry: same shape as Claude Desktop, optionally with `"disabled": false` and
   `"autoApprove": []`. Keep `autoApprove` empty for write/delete tools unless
-  the files-mcp policy alone is an acceptable control.
+  the ai-filesystem-access policy alone is an acceptable control.
 - Docs: https://kiro.dev/docs/mcp/configuration/
 
 ## Kiro CLI
 
-- Setup: `kiro-cli mcp add --name files --scope global --command /usr/local/bin/files-mcp --args serve --args --client --args kiro-cli`
-  (`files-mcp setup kiro-cli` prints this) or a workspace `.kiro/settings/mcp.json`.
+- Setup: `kiro-cli mcp add --name files --scope global --command /usr/local/bin/ai-filesystem-access --args serve --args --client --args kiro-cli`
+  (`ai-filesystem-access setup kiro-cli` prints this) or a workspace `.kiro/settings/mcp.json`.
 - The global file is shared with Kiro IDE, so both would use the same
   `--client` id. To give the CLI its own policy, register the server in a
   workspace file or a specific agent (`--agent <name>`) with `--client kiro-cli`.
@@ -80,15 +80,15 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 
 ## OpenAI Codex (CLI and IDE extension)
 
-- Setup: `codex mcp add files -- /usr/local/bin/files-mcp serve --client codex`
+- Setup: `codex mcp add files -- /usr/local/bin/ai-filesystem-access serve --client codex`
   (writes `[mcp_servers.files]` to `~/.codex/config.toml`, shared by CLI and
   IDE extension). Equivalent TOML:
   ```toml
   [mcp_servers.files]
-  command = "/usr/local/bin/files-mcp"
+  command = "/usr/local/bin/ai-filesystem-access"
   args = ["serve", "--client", "codex"]
   ```
-- Codex can also run shell commands in its own sandbox; files-mcp does not
+- Codex can also run shell commands in its own sandbox; ai-filesystem-access does not
   govern those (see SECURITY.md).
 - Docs: https://developers.openai.com/codex/mcp
 
@@ -99,22 +99,22 @@ OpenAI's Secure MCP Tunnel) with OAuth or no authentication; they cannot launch
 a local stdio server, and `localhost` URLs are rejected. Supporting ChatGPT
 would mean exposing your filesystem to a cloud service through a tunnel with
 an OAuth authorization server, which is outside this project's local-only
-threat model. files-mcp deliberately refuses non-loopback listeners and does
+threat model. ai-filesystem-access deliberately refuses non-loopback listeners and does
 not implement OAuth. **Closest supported alternative:** use the Codex CLI or IDE
-extension (stdio) with files-mcp. If you nevertheless build a tunnel, you take
+extension (stdio) with ai-filesystem-access. If you nevertheless build a tunnel, you take
 responsibility for authentication and transport security; it is not tested
 or recommended.
 
 ## Other MCP clients
 
 Any client that launches stdio servers works with
-`files-mcp serve --client <id>`. Clients that only speak Streamable HTTP can
+`ai-filesystem-access serve --client <id>`. Clients that only speak Streamable HTTP can
 use the loopback transport:
 
 ```bash
-files-mcp clients add my-tool
-files-mcp clients token-create my-tool      # prints the token once
-files-mcp serve --transport http --listen 127.0.0.1:8765
+ai-filesystem-access clients add my-tool
+ai-filesystem-access clients token-create my-tool      # prints the token once
+ai-filesystem-access serve --transport http --listen 127.0.0.1:8765
 # client: POST http://127.0.0.1:8765/  with  Authorization: Bearer <token>
 ```
 

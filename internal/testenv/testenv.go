@@ -31,7 +31,7 @@ func New(t testing.TB, cfgYAML string) *Env {
 		t.Fatal(err)
 	}
 	e := &Env{T: t, Root: root, Ctx: context.Background()}
-	cfgDir := filepath.Join(root, "files-mcp-config")
+	cfgDir := filepath.Join(root, "ai-filesystem-access-config")
 	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-// Package config defines the files-mcp configuration schema, loading,
+// Package config defines the ai-filesystem-access configuration schema, loading,
 // validation and safe persistence.
 //
 // The configuration is the single source of truth for every authorization
@@ -461,7 +461,7 @@ func Parse(data []byte, knownOps []string) (*Config, error) {
 // Marshal renders the configuration as YAML.
 func (c *Config) Marshal() ([]byte, error) {
 	var buf bytes.Buffer
-	buf.WriteString("# files-mcp configuration. Managed by `files-mcp`; edits are validated on load.\n")
+	buf.WriteString("# ai-filesystem-access configuration. Managed by `ai-filesystem-access`; edits are validated on load.\n")
 	buf.WriteString("# Reference: CONFIGURATION.md and PERMISSIONS.md\n")
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)

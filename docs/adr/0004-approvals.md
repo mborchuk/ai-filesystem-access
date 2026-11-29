@@ -10,7 +10,7 @@ same application that relays the model's calls.
 
 ## Decision
 - The server creates a pending request and returns `APPROVAL_REQUIRED` with an id.
-- The human runs `files-mcp approvals approve <id>`, which requires an
+- The human runs `ai-filesystem-access approvals approve <id>`, which requires an
   interactive terminal and a typed `yes`; no bypass flag exists.
 - Approval is bound by SHA-256 to client, operation, resolved paths and
   parameters; single use (atomic claim by rename); expires after `approvals.ttl`.

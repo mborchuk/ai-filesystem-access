@@ -58,7 +58,7 @@ For a request `(client, operation, path)`:
    `CLIENT_DISABLED`.
 2. The path is resolved to its **real path** (see SECURITY.md). Rules are
    matched against the real path, by file identity where possible.
-3. **Hard boundaries** (files-mcp's config and state directories) ⇒
+3. **Hard boundaries** (ai-filesystem-access's config and state directories) ⇒
    `HARD_BOUNDARY`.
 4. **Deny wins:** if *any* `deny` rule matches the path (the path is at or
    below the rule's directory) ⇒ `DENIED_BY_RULE`. A deeper allow rule cannot
@@ -121,7 +121,7 @@ Default: `[recursive_delete, bulk]`. Clients (`require_approval`) and rules
 (`require_approval`) can add triggers; nothing can remove a global trigger.
 
 Flow: the tool returns `APPROVAL_REQUIRED` with an `approval_id`; the user
-reviews and runs `files-mcp approvals approve <id>` in a terminal; the client
+reviews and runs `ai-filesystem-access approvals approve <id>` in a terminal; the client
 retries the identical call with `approval_id`. The approval is single-use,
 expires after `approvals.ttl`, and only matches the same client, operation,
 paths and parameters.
@@ -130,7 +130,7 @@ paths and parameters.
 
 `request_permission(path, access, reason)` records a request for
 `read_only`, `read_write_no_delete` or `read_write` (never `custom` or
-`full_access`). The user approves it with `files-mcp approvals approve <id>`,
+`full_access`). The user approves it with `ai-filesystem-access approvals approve <id>`,
 which adds or updates the rule (with a config backup). Disable per client with
 `allow_permission_requests: false`.
 
@@ -140,5 +140,5 @@ which adds or updates the rule (with a config backup). Disable per client with
   triggers, symlink/hard-link policy, sensitive patterns and limits.
 - `check_access(path, operation?)` — dry run with code, reason and governing rule.
 - `get_file_info` — includes `allowed_operations` for that path.
-- CLI: `files-mcp permissions list` and
-  `files-mcp permissions check --client X --path P --operation O`.
+- CLI: `ai-filesystem-access permissions list` and
+  `ai-filesystem-access permissions check --client X --path P --operation O`.

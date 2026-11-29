@@ -103,7 +103,7 @@ func (l *Logger) openFile() error {
 }
 
 // Log writes an event. Failures are reported on stderr but never block the
-// caller; a missing audit trail is itself visible via `files-mcp doctor`.
+// caller; a missing audit trail is itself visible via `ai-filesystem-access doctor`.
 func (l *Logger) Log(e Event) {
 	if l == nil {
 		return
@@ -124,7 +124,7 @@ func (l *Logger) Log(e Event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.mirror != nil {
-		_, _ = l.mirror.Write(append([]byte("files-mcp audit: "), b...))
+		_, _ = l.mirror.Write(append([]byte("ai-filesystem-access audit: "), b...))
 	}
 	if l.disabled || l.f == nil {
 		return
@@ -135,7 +135,7 @@ func (l *Logger) Log(e Event) {
 	n, err := l.f.Write(b)
 	l.size += int64(n)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "files-mcp: audit write failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "ai-filesystem-access: audit write failed: %v\n", err)
 	}
 }
 
@@ -144,7 +144,7 @@ func (l *Logger) rotate() {
 	name := filepath.Join(l.dir, "audit-"+time.Now().UTC().Format("20060102T150405.000000000Z")+".jsonl")
 	_ = os.Rename(filepath.Join(l.dir, FileName), name)
 	if err := l.openFile(); err != nil {
-		fmt.Fprintf(os.Stderr, "files-mcp: audit rotate failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "ai-filesystem-access: audit rotate failed: %v\n", err)
 		l.f = nil
 	}
 	l.prune()

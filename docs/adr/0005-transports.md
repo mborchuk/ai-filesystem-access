@@ -17,6 +17,6 @@ speak Streamable HTTP. ChatGPT connectors require a public HTTPS endpoint.
 
 ## Consequences
 + No network attack surface by default.
-- ChatGPT web/desktop connectors cannot use files-mcp; Codex (stdio) is the
+- ChatGPT web/desktop connectors cannot use ai-filesystem-access; Codex (stdio) is the
   supported OpenAI path.
 - Stateless HTTP cannot send server→client requests (none are used).

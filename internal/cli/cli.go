@@ -1,4 +1,4 @@
-// Package cli implements the files-mcp command-line interface: the MCP
+// Package cli implements the ai-filesystem-access command-line interface: the MCP
 // server entry point and the trusted administration commands.
 package cli
 
@@ -42,25 +42,25 @@ func stdinIsTerminal() bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
-const usage = `files-mcp — policy-controlled filesystem access for AI assistants (MCP server)
+const usage = `ai-filesystem-access — policy-controlled filesystem access for AI assistants (MCP server)
 
 Usage:
-  files-mcp serve --client <id> [--transport stdio|http] [--listen 127.0.0.1:8765]
-  files-mcp init [--force]
-  files-mcp config validate|show|path|backups|restore <backup-file>
-  files-mcp clients list|add <id>|remove <id>|enable <id>|disable <id>
-  files-mcp clients token-create <id> | token-revoke <id> <token-id>
-  files-mcp permissions list [--client <id>]
-  files-mcp permissions check --client <id> --path <p> --operation <op>
-  files-mcp permissions grant --client <id> --path <p> --access <profile> [--operations a,b] [--allow-sensitive pat,...] [--require-approval t,...]
-  files-mcp permissions revoke --client <id> --path <p>
-  files-mcp approvals list | show <id> | approve <id> | deny <id>
-  files-mcp audit list [--client <id>] [--limit N] [--since 24h] [--json]
-  files-mcp setup <platform> [--name files] [--client <id>] [--apply [--replace]] [--rollback]
-  files-mcp doctor
-  files-mcp version
+  ai-filesystem-access serve --client <id> [--transport stdio|http] [--listen 127.0.0.1:8765]
+  ai-filesystem-access init [--force]
+  ai-filesystem-access config validate|show|path|backups|restore <backup-file>|migrate
+  ai-filesystem-access clients list|add <id>|remove <id>|enable <id>|disable <id>
+  ai-filesystem-access clients token-create <id> | token-revoke <id> <token-id>
+  ai-filesystem-access permissions list [--client <id>]
+  ai-filesystem-access permissions check --client <id> --path <p> --operation <op>
+  ai-filesystem-access permissions grant --client <id> --path <p> --access <profile> [--operations a,b] [--allow-sensitive pat,...] [--require-approval t,...]
+  ai-filesystem-access permissions revoke --client <id> --path <p>
+  ai-filesystem-access approvals list | show <id> | approve <id> | deny <id>
+  ai-filesystem-access audit list [--client <id>] [--limit N] [--since 24h] [--json]
+  ai-filesystem-access setup <platform> [--name files] [--client <id>] [--apply [--replace]] [--rollback]
+  ai-filesystem-access doctor
+  ai-filesystem-access version
 
-Every command accepts --config <path> (default: $FILES_MCP_CONFIG or the OS user config dir).
+Every command accepts --config <path> (default: $AI_FILESYSTEM_ACCESS_CONFIG or the OS user config dir).
 Platforms: claude-desktop, claude-code, kiro, kiro-cli, codex, generic.
 Profiles: read_only, read_write_no_delete, read_write, custom, full_access, deny.
 `
@@ -92,7 +92,7 @@ func (a *App) Run(args []string) int {
 	case "doctor":
 		err = a.doctor(args[1:])
 	case "version", "--version":
-		fmt.Fprintln(a.Out, "files-mcp", mcpserver.Version)
+		fmt.Fprintln(a.Out, "ai-filesystem-access", mcpserver.Version)
 	case "help", "-h", "--help":
 		fmt.Fprint(a.Out, usage)
 	default:
@@ -140,7 +140,7 @@ func (a *App) locations(explicit string) (config.Locations, error) {
 func (a *App) load(loc config.Locations) (*config.Config, error) {
 	cfg, err := config.Load(loc.ConfigFile, policy.OperationNames())
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("no configuration at %s; run `files-mcp init`", loc.ConfigFile)
+		return nil, fmt.Errorf("no configuration at %s; run `ai-filesystem-access init`", loc.ConfigFile)
 	}
 	return cfg, err
 }
@@ -188,6 +188,9 @@ func (a *App) serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	if loc.Legacy {
+		fmt.Fprintln(a.Err, "ai-filesystem-access:", legacyNote)
+	}
 	rt, err := mcpserver.NewRuntime(loc)
 	if err != nil {
 		return fmt.Errorf("cannot start: %w", err)
@@ -205,13 +208,13 @@ func (a *App) serve(args []string) error {
 			return errors.New("invalid --client id")
 		}
 		if _, ok := cfg.Clients[*client]; !ok {
-			fmt.Fprintf(a.Err, "files-mcp: warning: client %q is not configured; every request will be denied. Run: files-mcp clients add %s\n", *client, *client)
+			fmt.Fprintf(a.Err, "ai-filesystem-access: warning: client %q is not configured; every request will be denied. Run: ai-filesystem-access clients add %s\n", *client, *client)
 		}
 		srv := mcpserver.New(rt.Service, *client, "stdio")
 		return srv.Run(ctx, &mcp.StdioTransport{})
 	case "http":
 		if *client != "" {
-			return errors.New("--client is not used with --transport http; clients are identified by bearer token (files-mcp clients token-create <id>)")
+			return errors.New("--client is not used with --transport http; clients are identified by bearer token (ai-filesystem-access clients token-create <id>)")
 		}
 		maxBody := cfg.Limits.MaxWriteBytes*2 + (1 << 20)
 		return mcpserver.ServeHTTP(ctx, rt.Service, rt.Loader, *listen, maxBody)

@@ -1,5 +1,5 @@
 name: Platform compatibility report
-description: Report that files-mcp works (or doesn't) with an AI client or OS
+description: Report that ai-filesystem-access works (or doesn't) with an AI client or OS
 labels: [platform]
 body:
   - type: input
@@ -12,7 +12,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: files-mcp version
+      label: ai-filesystem-access version
     validations:
       required: true
   - type: dropdown
@@ -31,7 +31,7 @@ body:
         - label: An allowed read worked
         - label: A path outside the rules was denied
         - label: A write worked only where the profile allows it
-        - label: The calls appear in `files-mcp audit list`
+        - label: The calls appear in `ai-filesystem-access audit list`
   - type: textarea
     id: config
     attributes:

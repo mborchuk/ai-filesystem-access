@@ -1,4 +1,4 @@
-# Explicit broad access. Sensitive files, files-mcp's own state and OS
+# Explicit broad access. Sensitive files, ai-filesystem-access's own state and OS
 # permissions still apply; deny carve-outs win.
 version: 1
 defaults: {access: deny}

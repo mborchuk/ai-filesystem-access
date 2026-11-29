@@ -29,7 +29,10 @@ func (a *App) doctor(args []string) error {
 	warn := func(f string, x ...any) { fmt.Fprintf(a.Out, "  [warn] "+f+"\n", x...) }
 	fail := func(f string, x ...any) { failures++; fmt.Fprintf(a.Out, "  [FAIL] "+f+"\n", x...) }
 
-	fmt.Fprintf(a.Out, "files-mcp %s (%s/%s)\n\nConfiguration\n", mcpserver.Version, runtime.GOOS, runtime.GOARCH)
+	fmt.Fprintf(a.Out, "ai-filesystem-access %s (%s/%s)\n\nConfiguration\n", mcpserver.Version, runtime.GOOS, runtime.GOARCH)
+	if loc.Legacy {
+		warn("%s", legacyNote)
+	}
 	cfg, err := a.load(loc)
 	switch {
 	case err != nil:
@@ -62,7 +65,7 @@ func (a *App) doctor(args []string) error {
 	if cfg != nil {
 		fmt.Fprintln(a.Out, "\nClients")
 		if len(cfg.Clients) == 0 {
-			warn("no clients configured (files-mcp clients add <id>)")
+			warn("no clients configured (ai-filesystem-access clients add <id>)")
 		}
 		for _, id := range sortedClients(cfg) {
 			c := cfg.Clients[id]
@@ -110,10 +113,10 @@ func (a *App) doctor(args []string) error {
 			warn("%s: cannot read %s: %v", p.Name, f, err)
 			continue
 		}
-		if strings.Contains(string(data), "files-mcp") {
-			ok("%s: %s references files-mcp", p.Name, f)
+		if strings.Contains(string(data), "ai-filesystem-access") || strings.Contains(string(data), "files-mcp") {
+			ok("%s: %s references ai-filesystem-access", p.Name, f)
 		} else {
-			warn("%s: %s exists but has no files-mcp server (files-mcp setup %s)", p.Name, f, p.ID)
+			warn("%s: %s exists but has no ai-filesystem-access server (ai-filesystem-access setup %s)", p.Name, f, p.ID)
 		}
 	}
 	if exe, err := os.Executable(); err == nil {

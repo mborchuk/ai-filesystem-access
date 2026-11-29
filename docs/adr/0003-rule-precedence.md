@@ -16,7 +16,7 @@ accidentally.
 - Duplicate textual rules are a configuration error.
 - Sensitive patterns are a separate layer that a broad grant never lifts;
   only `allow_sensitive` on the governing rule does.
-- Hard boundaries (files-mcp's config/state) sit above all rules.
+- Hard boundaries (ai-filesystem-access's config/state) sit above all rules.
 
 ## Consequences
 + Easy to explain ("deny wins; otherwise the closest rule").

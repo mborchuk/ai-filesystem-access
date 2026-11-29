@@ -1169,7 +1169,7 @@
       "readOnlyHint": false,
       "title": "Request more access"
     },
-    "description": "Ask the user for additional access to a directory. This only records a request; nothing changes until the user approves it in a terminal with `files-mcp approvals approve \u003cid\u003e`.",
+    "description": "Ask the user for additional access to a directory. This only records a request; nothing changes until the user approves it in a terminal with `ai-filesystem-access approvals approve \u003cid\u003e`.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1508,7 +1508,7 @@
       "additionalProperties": false,
       "properties": {
         "approval_id": {
-          "description": "id of a request the user approved via 'files-mcp approvals approve'",
+          "description": "id of a request the user approved via 'ai-filesystem-access approvals approve'",
           "type": "string"
         },
         "content": {

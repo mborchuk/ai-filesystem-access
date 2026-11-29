@@ -58,9 +58,9 @@ func (s *Service) GetPermissions(ctx context.Context, c Caller) (out *Permission
 			"operation_timeout": o.cfg.Limits.OperationTimeout.String(), "bulk_threshold": o.cfg.Limits.BulkThreshold},
 		Notes: []string{
 			"Paths matching sensitive patterns are denied unless the governing rule lists the pattern in allow_sensitive.",
-			"files-mcp's own configuration, audit log and approval store are never accessible.",
-			"Operations listed in require_approval_for need the user to approve them in a terminal: files-mcp approvals approve <id>.",
-			"Permissions can only be changed by the user with the files-mcp CLI; use request_permission to ask for more access.",
+			"ai-filesystem-access's own configuration, audit log and approval store are never accessible.",
+			"Operations listed in require_approval_for need the user to approve them in a terminal: ai-filesystem-access approvals approve <id>.",
+			"Permissions can only be changed by the user with the ai-filesystem-access CLI; use request_permission to ask for more access.",
 		}}
 	if !cl.Enabled {
 		return out, nil
@@ -182,7 +182,7 @@ func (s *Service) RequestPermission(ctx context.Context, c Caller, in RequestPer
 	}
 	o.ev.ApprovalID = r.ID
 	return &RequestPermissionOutput{RequestID: r.ID, Status: r.Status, Expires: r.Expires.Format(time.RFC3339),
-		Message: "Request recorded. Ask the user to review it with `files-mcp approvals list` and approve it with `files-mcp approvals approve " + r.ID + "`. Access is unchanged until then."}, nil
+		Message: "Request recorded. Ask the user to review it with `ai-filesystem-access approvals list` and approve it with `ai-filesystem-access approvals approve " + r.ID + "`. Access is unchanged until then."}, nil
 }
 
 // AuditSummaryInput is the input of get_audit_summary.

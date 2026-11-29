@@ -1,13 +1,13 @@
 # Configuration reference
 
 The configuration is a single YAML file (default
-`os.UserConfigDir()/files-mcp/config.yaml`; override with `--config` or
-`FILES_MCP_CONFIG`). It is parsed strictly — **unknown keys are errors** — and
+`os.UserConfigDir()/ai-filesystem-access/config.yaml`; override with `--config` or
+`AI_FILESYSTEM_ACCESS_CONFIG`). It is parsed strictly — **unknown keys are errors** — and
 validated on every load. An invalid file, or (on Unix) one that is writable by
 group/others or owned by another user, makes the server deny every request
 until it is fixed. Changes take effect on the next request; no restart needed.
 
-Prefer the CLI (`files-mcp clients …`, `files-mcp permissions …`), which
+Prefer the CLI (`ai-filesystem-access clients …`, `ai-filesystem-access permissions …`), which
 validates, backs up the previous file to `<config dir>/backups/`, and writes
 atomically. Hand edits are fine; comments are preserved only until the next
 CLI change (the CLI rewrites the file).
@@ -63,7 +63,7 @@ clients:
     require_approval: [delete]   # adds triggers for this client
     allow_permission_requests: true
     expose_audit_summary: true
-    http_tokens:                 # managed by `files-mcp clients token-create`
+    http_tokens:                 # managed by `ai-filesystem-access clients token-create`
       - {id: t1700000000, sha256: "<hex>", created: 2026-01-01T00:00:00Z}
     directories:
       - path: "~/Work"           # absolute or ~/...; no $ENV expansion
@@ -95,7 +95,7 @@ or no quotes. The CLI writes valid YAML for you.
   patterns are relative (`.env.*`, `Library/Keychains`), never absolute.
 - Size limits must be non-negative; read/write limits ≤ 1 GiB.
 
-`files-mcp config validate` reports errors and warnings (full_access,
+`ai-filesystem-access config validate` reports errors and warnings (full_access,
 sensitive grants, disabled protections, missing paths).
 
 ## Examples
@@ -114,17 +114,17 @@ See [`config/examples/`](config/examples/):
 
 | Variable | Effect |
 |---|---|
-| `FILES_MCP_CONFIG` | Configuration file path (when `--config` is not given) |
-| `FILES_MCP_STATE_DIR` | State directory (audit log, approvals); default `<config dir>/state` |
+| `AI_FILESYSTEM_ACCESS_CONFIG` | Configuration file path (when `--config` is not given) |
+| `AI_FILESYSTEM_ACCESS_STATE_DIR` | State directory (audit log, approvals); default `<config dir>/state` |
 
 ## Backup, recovery and migration
 
 - Every CLI modification first copies the current file to
   `<config dir>/backups/config-<UTC timestamp>.yaml`.
-- `files-mcp config backups` lists them; `files-mcp config restore <file>`
+- `ai-filesystem-access config backups` lists them; `ai-filesystem-access config restore <file>`
   validates a backup and restores it (interactive confirmation, and the
   current file is itself backed up).
 - Schema migrations: the file carries `version`. Future versions will ship a
-  `files-mcp config migrate` command that writes a backup first; this build
+  `ai-filesystem-access config migrate` command that writes a backup first; this build
   refuses unknown versions rather than guessing.
-- To reset: `files-mcp init --force` (keeps a backup).
+- To reset: `ai-filesystem-access init --force` (keeps a backup).

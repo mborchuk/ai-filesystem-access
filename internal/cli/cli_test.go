@@ -106,7 +106,7 @@ func TestCLILifecycle(t *testing.T) {
 	h.tty, h.in = true, "yes\n"
 	tokOut := h.mustRun("clients", "token-create", "claude-desktop")
 	h.tty = false
-	if !strings.Contains(tokOut, "fmcp_") {
+	if !strings.Contains(tokOut, "afa_") {
 		t.Fatal(tokOut)
 	}
 	if show := h.mustRun("config", "show"); !strings.Contains(show, "<redacted>") {
@@ -149,7 +149,7 @@ func TestApprovalsCLIRequiresTTY(t *testing.T) {
 func TestSetupMergePreservesExistingServers(t *testing.T) {
 	p, _ := platform.Get("claude-desktop")
 	existing := []byte(`{"mcpServers":{"other":{"command":"x"}},"globalShortcut":"Ctrl+Space"}`)
-	merged, err := p.Merge(existing, "/bin/files-mcp", "files", "claude-desktop", false)
+	merged, err := p.Merge(existing, "/bin/ai-filesystem-access", "files", "claude-desktop", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestSetupMergePreservesExistingServers(t *testing.T) {
 	if _, ok := srv["other"]; !ok || doc["globalShortcut"] != "Ctrl+Space" {
 		t.Fatalf("lost settings: %s", merged)
 	}
-	if _, err := p.Merge(merged, "/bin/files-mcp", "files", "claude-desktop", false); err == nil {
+	if _, err := p.Merge(merged, "/bin/ai-filesystem-access", "files", "claude-desktop", false); err == nil {
 		t.Fatal("duplicate server name accepted")
 	}
 	if _, err := p.Merge([]byte("{not json"), "/b", "files", "c", false); err == nil {

@@ -21,10 +21,13 @@ import (
 	"github.com/mborchuk/ai-filesystem-access/internal/policy"
 )
 
-// InitialConfig is written by `files-mcp init`.
-const InitialConfig = `# files-mcp configuration — see CONFIGURATION.md and PERMISSIONS.md.
+// legacyNote explains the pre-0.2 configuration location.
+const legacyNote = "note: using the legacy configuration directory from files-mcp 0.1.x; run `ai-filesystem-access config migrate` to move it to the new location"
+
+// InitialConfig is written by `ai-filesystem-access init`.
+const InitialConfig = `# ai-filesystem-access configuration — see CONFIGURATION.md and PERMISSIONS.md.
 # Default deny: a client can only touch paths that a rule below grants.
-# Change it with the CLI (files-mcp permissions grant ...) or edit carefully;
+# Change it with the CLI (ai-filesystem-access permissions grant ...) or edit carefully;
 # the file is validated on every load and an invalid file denies everything.
 version: 1
 
@@ -36,7 +39,7 @@ security:
   hard_links: deny      # deny | allow
 
 approvals:
-  # Operations that need your approval in a terminal (files-mcp approvals approve <id>).
+  # Operations that need your approval in a terminal (ai-filesystem-access approvals approve <id>).
   # Triggers: delete, recursive_delete, overwrite, move, bulk
   required_for: [recursive_delete, bulk]
   ttl: 30m
@@ -53,7 +56,7 @@ sensitive:
   exceptions: []
 
 clients: {}
-# Example (prefer: files-mcp clients add claude-desktop && files-mcp permissions grant ...):
+# Example (prefer: ai-filesystem-access clients add claude-desktop && ai-filesystem-access permissions grant ...):
 #  claude-desktop:
 #    enabled: true
 #    directories:
@@ -94,7 +97,7 @@ func (a *App) initCmd(args []string) error {
 	if err := os.MkdirAll(loc.StateDir, 0o700); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "Created %s\nState directory: %s\n\nNext steps:\n  files-mcp clients add claude-desktop\n  files-mcp permissions grant --client claude-desktop --path ~/Work --access read_only\n  files-mcp setup claude-desktop\n", loc.ConfigFile, loc.StateDir)
+	fmt.Fprintf(a.Out, "Created %s\nState directory: %s\n\nNext steps:\n  ai-filesystem-access clients add claude-desktop\n  ai-filesystem-access permissions grant --client claude-desktop --path ~/Work --access read_only\n  ai-filesystem-access setup claude-desktop\n", loc.ConfigFile, loc.StateDir)
 	return nil
 }
 
@@ -105,7 +108,7 @@ func (a *App) configCmd(args []string) error {
 		return err
 	}
 	if len(pos) == 0 {
-		return errors.New("usage: files-mcp config validate|show|path|backups|restore <file>")
+		return errors.New("usage: ai-filesystem-access config validate|show|path|backups|restore <file>|migrate")
 	}
 	loc, err := a.locations(*cfgPath)
 	if err != nil {
@@ -114,6 +117,15 @@ func (a *App) configCmd(args []string) error {
 	switch pos[0] {
 	case "path":
 		fmt.Fprintf(a.Out, "config: %s\nstate:  %s\naudit:  %s\n", loc.ConfigFile, loc.StateDir, mcpserver.AuditDir(loc))
+		if loc.Legacy {
+			fmt.Fprintln(a.Out, legacyNote)
+		}
+	case "migrate":
+		from, to, err := config.MigrateLegacyDir()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(a.Out, "Moved %s to %s.\nRestart your AI clients so running servers pick up the new location.\n", from, to)
 	case "validate":
 		cfg, err := a.load(loc)
 		if err != nil {
@@ -148,7 +160,7 @@ func (a *App) configCmd(args []string) error {
 		}
 	case "restore":
 		if len(pos) < 2 {
-			return errors.New("usage: files-mcp config restore <backup-file>")
+			return errors.New("usage: ai-filesystem-access config restore <backup-file>")
 		}
 		data, err := os.ReadFile(pos[1])
 		if err != nil {
@@ -213,7 +225,7 @@ func (a *App) clientsCmd(args []string) error {
 		return err
 	}
 	if len(pos) == 0 {
-		return errors.New("usage: files-mcp clients list|add|remove|enable|disable|token-create|token-revoke")
+		return errors.New("usage: ai-filesystem-access clients list|add|remove|enable|disable|token-create|token-revoke")
 	}
 	loc, err := a.locations(*cfgPath)
 	if err != nil {
@@ -251,7 +263,7 @@ func (a *App) clientsCmd(args []string) error {
 			return fmt.Errorf("client %q already exists", id)
 		}
 		cfg.Clients[id] = &config.Client{Enabled: true, Description: *desc, Directories: []config.DirRule{}}
-		fmt.Fprintf(a.Out, "Added client %q with no access (default deny). Grant access with:\n  files-mcp permissions grant --client %s --path <dir> --access read_only\n", id, id)
+		fmt.Fprintf(a.Out, "Added client %q with no access (default deny). Grant access with:\n  ai-filesystem-access permissions grant --client %s --path <dir> --access read_only\n", id, id)
 		return a.save(loc, cfg)
 	case "remove", "disable", "enable", "token-create", "token-revoke":
 		if err := need(2); err != nil {
@@ -335,7 +347,7 @@ func (a *App) permissionsCmd(args []string) error {
 		return err
 	}
 	if len(pos) == 0 {
-		return errors.New("usage: files-mcp permissions list|check|grant|revoke")
+		return errors.New("usage: ai-filesystem-access permissions list|check|grant|revoke")
 	}
 	loc, err := a.locations(*cfgPath)
 	if err != nil {
@@ -406,7 +418,7 @@ func (a *App) permissionsCmd(args []string) error {
 		}
 		c, ok := cfg.Clients[*client]
 		if !ok {
-			return fmt.Errorf("client %q not found (files-mcp clients add %s)", *client, *client)
+			return fmt.Errorf("client %q not found (ai-filesystem-access clients add %s)", *client, *client)
 		}
 		r := config.DirRule{Path: *path, Access: config.Access(*access), Operations: splitList(*ops), AllowSensitive: splitList(*sens), RequireApproval: splitList(*appr)}
 		if r.Access == config.AccessFull {
@@ -453,7 +465,7 @@ func (a *App) applyGrant(loc config.Locations, cfg *config.Config, id string, c 
 	}
 	for _, p := range []string{loc.ConfigDir, loc.StateDir} {
 		if pathsec.NameEqual(exp, p, true) || strings.HasPrefix(pathsec.FoldName(p), pathsec.FoldName(exp+string(os.PathSeparator))) || strings.HasPrefix(pathsec.FoldName(exp), pathsec.FoldName(p+string(os.PathSeparator))) {
-			fmt.Fprintf(a.Out, "note: %s contains or is inside files-mcp's own configuration/state; that location stays inaccessible regardless of this rule\n", r.Path)
+			fmt.Fprintf(a.Out, "note: %s contains or is inside ai-filesystem-access's own configuration/state; that location stays inaccessible regardless of this rule\n", r.Path)
 		}
 	}
 	old := ""
@@ -530,7 +542,7 @@ func (a *App) approvalsCmd(args []string) error {
 		return nil
 	case "show", "approve", "deny":
 		if len(pos) < 2 {
-			return fmt.Errorf("usage: files-mcp approvals %s <id>", pos[0])
+			return fmt.Errorf("usage: ai-filesystem-access approvals %s <id>", pos[0])
 		}
 		r, err := store.Get(pos[1])
 		if err != nil {
@@ -681,16 +693,16 @@ func (a *App) auditCmd(args []string) error {
 func (a *App) setupCmd(args []string) error {
 	fs, cfgPath := a.flags("setup")
 	name := fs.String("name", "files", "MCP server name in the client configuration")
-	client := fs.String("client", "", "files-mcp client id (default: the platform's id)")
+	client := fs.String("client", "", "ai-filesystem-access client id (default: the platform's id)")
 	apply := fs.Bool("apply", false, "merge the server into the platform's configuration file (backup + confirmation)")
 	replace := fs.Bool("replace", false, "with --apply, replace an existing server of the same name")
-	rollback := fs.Bool("rollback", false, "restore the most recent files-mcp backup of the platform's configuration file")
+	rollback := fs.Bool("rollback", false, "restore the most recent ai-filesystem-access backup of the platform's configuration file")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) == 0 {
-		return errors.New("usage: files-mcp setup <claude-desktop|claude-code|kiro|kiro-cli|codex|generic>")
+		return errors.New("usage: ai-filesystem-access setup <claude-desktop|claude-code|kiro|kiro-cli|codex|generic>")
 	}
 	p, err := platform.Get(pos[0])
 	if err != nil {
@@ -713,13 +725,13 @@ func (a *App) setupCmd(args []string) error {
 	}
 	if cfg, err := a.load(loc); err == nil {
 		if _, ok := cfg.Clients[cid]; !ok {
-			fmt.Fprintf(a.Out, "note: files-mcp client %q is not configured yet; run: files-mcp clients add %s\n\n", cid, cid)
+			fmt.Fprintf(a.Out, "note: ai-filesystem-access client %q is not configured yet; run: ai-filesystem-access clients add %s\n\n", cid, cid)
 		}
 	}
 	if *cfgPath != "" || os.Getenv(config.EnvConfig) != "" {
 		fmt.Fprintf(a.Out, "note: a non-default configuration path is in use; add --config %s to the server args or set %s in the server environment.\n\n", loc.ConfigFile, config.EnvConfig)
 	}
-	fmt.Fprintf(a.Out, "%s — transport: %s, files-mcp client id: %s\n\n", p.Name, p.Transport, cid)
+	fmt.Fprintf(a.Out, "%s — transport: %s, ai-filesystem-access client id: %s\n\n", p.Name, p.Transport, cid)
 	if p.Command != nil {
 		fmt.Fprintf(a.Out, "Run this command to register the server (it uses the platform's own CLI):\n\n  %s\n\n", shellJoin(p.Command(bin, *name, cid)))
 	}
@@ -772,7 +784,7 @@ func (a *App) setupCmd(args []string) error {
 		return err
 	}
 	fmt.Fprintf(a.Out, "\nProposed new content of %s:\n%s\n", file, string(merged))
-	if err := a.confirm("Write this configuration? A backup of the current file is kept and `files-mcp setup " + p.ID + " --rollback` restores it."); err != nil {
+	if err := a.confirm("Write this configuration? A backup of the current file is kept and `ai-filesystem-access setup " + p.ID + " --rollback` restores it."); err != nil {
 		return err
 	}
 	b, err := platform.Backup(file)
