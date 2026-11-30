@@ -55,7 +55,7 @@ machine, using the absolute path of the installed binary. The examples below
 assume `/usr/local/bin/ai-filesystem-access`. Use a different `<id>` per client if you
 want different permissions for each.
 
-### Claude Desktop (macOS, Windows)
+### Claude Desktop (macOS, Windows, Linux)
 
 ```bash
 ai-filesystem-access clients add claude-desktop
@@ -63,9 +63,18 @@ ai-filesystem-access permissions grant --client claude-desktop --path ~/Work --a
 ai-filesystem-access setup claude-desktop --apply    # backs up, previews, asks before writing
 ```
 
-Or add it by hand (Settings → Developer → Edit Config). The file is
-`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS and
-`%APPDATA%\Claude\claude_desktop_config.json` on Windows:
+Or add it by hand (Settings → Developer → Edit Config). The file is:
+
+| OS | Config file |
+|---|---|
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Linux | `~/.config/Claude/claude_desktop_config.json` (`$XDG_CONFIG_HOME/Claude/` if set) |
+
+On Linux, Claude Desktop is a beta for Debian-based distributions (Ubuntu
+22.04+, Debian 12+, x86_64 and arm64), installed from Anthropic's apt
+repository — see [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux).
+On other distributions, use Claude Code instead.
 
 ```json
 {

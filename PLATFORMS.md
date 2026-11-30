@@ -21,6 +21,7 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 | Generic MCP client | stdio | **Tested** | Go SDK v1.8.0 client | `tests/integration/e2e_test.go` launches the real binary; plus in-memory protocol tests |
 | Generic MCP client | Streamable HTTP (loopback) | **Tested** | Go SDK v1.8.0 client | `TestHTTPTransportAuth`: token auth, per-token client isolation, Host/Origin checks, revocation |
 | Claude desktop app | stdio | **Tested** (Code tab) | Claude 7.37095.0 (clientInfo `local-agent-mode-files/1.0.0`) | Server launched from `claude_desktop_config.json` as client `claude-desktop`; get_permissions and check_access (allowed and denied) from the app's Code tab, recorded in the audit log. The Chat tab was not exercised |
+| Claude Desktop on Linux | stdio | **Documented** | — | `setup claude-desktop` resolves the Linux config path (unit test in CI); the app itself has not been run on Linux |
 | Kiro IDE | stdio | **Documented** | — | Same `mcp.json` format as Kiro CLI (tested); IDE itself not exercised |
 | ChatGPT (web/desktop connectors, Developer Mode) | Remote HTTPS | **Not supported** | — | See below |
 | Linux, macOS, Windows hosts | — | **Tested** | GitHub-hosted `ubuntu-latest`, `macos-latest`, `windows-latest` | Full test suite in CI (`.github/workflows/ci.yml`); on Windows the config-ownership test is skipped (not implemented) |
@@ -28,8 +29,15 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 ## Claude Desktop
 
 - Config: macOS `~/Library/Application Support/Claude/claude_desktop_config.json`,
-  Windows `%APPDATA%\Claude\claude_desktop_config.json` (Settings → Developer →
-  Edit Config). No official Linux build.
+  Windows `%APPDATA%\Claude\claude_desktop_config.json`, Linux
+  `~/.config/Claude/claude_desktop_config.json` (`$XDG_CONFIG_HOME/Claude/` if set)
+  (Settings → Developer → Edit Config).
+- Linux: Claude Desktop is a beta for Debian-based distributions (Ubuntu 22.04+,
+  Debian 12+, x86_64 and arm64) from Anthropic's apt repository
+  (https://code.claude.com/docs/en/desktop-linux). Fedora and RHEL are not
+  supported by Claude Desktop; use Claude Code there. The Linux config and log
+  paths come from the MCP documentation; the Claude Desktop Linux page does not
+  state them.
 - Setup: `ai-filesystem-access setup claude-desktop` prints the entry;
   `ai-filesystem-access setup claude-desktop --apply` merges it (backup, preview,
   interactive confirmation, other servers preserved, refuses a name clash
@@ -38,8 +46,8 @@ on official docs, not exercised here. **Not supported** = no safe integration.
   ```json
   {"mcpServers": {"files": {"command": "/usr/local/bin/ai-filesystem-access", "args": ["serve", "--client", "claude-desktop"]}}}
   ```
-- Troubleshooting: logs in `~/Library/Logs/Claude/mcp*.log` (macOS) or
-  `%APPDATA%\Claude\logs` (Windows). Use an absolute `command` path. If every
+- Troubleshooting: logs in `~/Library/Logs/Claude/mcp*.log` (macOS),
+  `%APPDATA%\Claude\logs` (Windows) or `~/.config/Claude/logs/mcp*.log` (Linux). Use an absolute `command` path. If every
   call returns `CLIENT_UNKNOWN`, run `ai-filesystem-access clients add claude-desktop`.
 - Remote "custom connectors" require a public HTTPS server and are not used.
 - Docs: https://modelcontextprotocol.io/docs/develop/connect-local-servers

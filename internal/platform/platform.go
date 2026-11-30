@@ -40,10 +40,14 @@ func All() []*Platform {
 					return filepath.Join(home(), "Library", "Application Support", "Claude", "claude_desktop_config.json"), nil
 				case "windows":
 					return filepath.Join(os.Getenv("APPDATA"), "Claude", "claude_desktop_config.json"), nil
+				case "linux":
+					return claudeDesktopLinuxConfig()
 				}
-				return "", errors.New("Claude Desktop is only available for macOS and Windows")
+				return "", errors.New("Claude Desktop is available for macOS, Windows and Linux (Debian/Ubuntu) only")
 			},
-			Notes:   []string{"Fully quit and restart Claude Desktop after changing its configuration.", "Server stderr (including ai-filesystem-access errors) appears in Claude Desktop's MCP logs (macOS: ~/Library/Logs/Claude/mcp-server-<name>.log)."},
+			Notes: []string{"Fully quit and restart Claude Desktop after changing its configuration.",
+				"Server stderr (including ai-filesystem-access errors) appears in Claude Desktop's MCP logs, as mcp-server-<name>.log: macOS ~/Library/Logs/Claude, Windows %APPDATA%\\Claude\\logs, Linux ~/.config/Claude/logs.",
+				"Linux: Claude Desktop is a beta for Debian-based distributions (Ubuntu 22.04+, Debian 12+), installed from Anthropic's apt repository."},
 			DocsURL: "https://modelcontextprotocol.io/docs/develop/connect-local-servers"},
 		{ID: "claude-code", Name: "Claude Code CLI", ClientID: "claude-code", Transport: "stdio",
 			Command: func(bin, server, client string) []string {
@@ -163,4 +167,14 @@ func LatestBackup(path string) (string, error) {
 		}
 	}
 	return latest, nil
+}
+
+// claudeDesktopLinuxConfig returns the Claude Desktop config path on Linux:
+// $XDG_CONFIG_HOME/Claude, or ~/.config/Claude when it is unset.
+func claudeDesktopLinuxConfig() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "Claude", "claude_desktop_config.json"), nil
 }

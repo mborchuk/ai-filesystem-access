@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `setup claude-desktop` supports Claude Desktop on Linux
+  (`~/.config/Claude/claude_desktop_config.json`, honouring `XDG_CONFIG_HOME`);
+  docs list the Linux config and log paths.
+
 ## 0.2.0 — 2026-11-29
 
 Renamed from **files-mcp** to **ai-filesystem-access**. This is a breaking change
