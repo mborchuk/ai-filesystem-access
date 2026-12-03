@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Every tool now declares all four MCP hints (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, `openWorldHint`) as explicit booleans; read-only tools
+  previously omitted `destructiveHint`. `copy_file` is now marked destructive
+  because `overwrite: true` replaces a file. A test enforces complete hints.
 - `setup claude-desktop` supports Claude Desktop on Linux
   (`~/.config/Claude/claude_desktop_config.json`, honouring `XDG_CONFIG_HOME`);
   docs list the Linux config and log paths.

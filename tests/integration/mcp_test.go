@@ -275,3 +275,46 @@ func TestHTTPRefusesNonLoopback(t *testing.T) {
 	}
 	_ = config.Default()
 }
+
+// TestMCPToolAnnotationsAreComplete checks what clients actually receive:
+// every tool declares all four behaviour hints as explicit booleans
+// (directories such as OpenAI's reject tools with a missing hint), and the
+// hints are consistent with each other.
+func TestMCPToolAnnotationsAreComplete(t *testing.T) {
+	e := setup(t)
+	cs := connect(t, e, "rw")
+	lt, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readOnly := map[string]bool{"list_directory": true, "read_file": true, "read_multiple_files": true, "search_files": true,
+		"search_content": true, "get_file_info": true, "get_file_hash": true, "get_permissions": true, "check_access": true,
+		"get_audit_summary": true}
+	destructive := map[string]bool{"write_file": true, "edit_file": true, "copy_file": true, "move_file": true,
+		"rename_file": true, "delete_file": true}
+	for _, tl := range lt.Tools {
+		raw, _ := json.Marshal(tl.Annotations)
+		var a map[string]any
+		_ = json.Unmarshal(raw, &a)
+		for _, k := range []string{"readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"} {
+			if _, ok := a[k].(bool); !ok {
+				t.Errorf("%s: %s is %v, want an explicit boolean", tl.Name, k, a[k])
+			}
+		}
+		if a["readOnlyHint"] != readOnly[tl.Name] {
+			t.Errorf("%s: readOnlyHint=%v", tl.Name, a["readOnlyHint"])
+		}
+		if a["destructiveHint"] != destructive[tl.Name] {
+			t.Errorf("%s: destructiveHint=%v", tl.Name, a["destructiveHint"])
+		}
+		if a["readOnlyHint"] == true && a["destructiveHint"] == true {
+			t.Errorf("%s: read-only tool marked destructive", tl.Name)
+		}
+		if a["openWorldHint"] != false {
+			t.Errorf("%s: openWorldHint must be false (no network access)", tl.Name)
+		}
+		if tl.Annotations.Title == "" {
+			t.Errorf("%s: missing title", tl.Name)
+		}
+	}
+}

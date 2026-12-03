@@ -44,7 +44,24 @@ approval flow works.
 | `CONCURRENT_MODIFICATION`, `HASH_MISMATCH` | concurrency | Object changed between check and use / since read |
 | `SYMLINK_LOOP`, `REPARSE_POINT_DENIED`, `CROSS_DEVICE`, `OS_PERMISSION_DENIED`, `IO_ERROR`, `TIMEOUT` | filesystem | |
 
-## Read tools (annotated `readOnlyHint: true`)
+## Tool annotations
+
+Every tool declares all four MCP behaviour hints as explicit booleans, so hosts
+can decide when to ask the user before a call. A test
+(`TestMCPToolAnnotationsAreComplete`) fails if a hint is missing.
+
+| Tools | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+|---|---|---|---|---|
+| list_directory, read_file, read_multiple_files, search_files, search_content, get_file_info, get_file_hash, get_permissions, check_access, get_audit_summary | true | false | true | false |
+| create_file, request_permission | false | false | false | false |
+| create_directory | false | false | true | false |
+| write_file | false | true | true | false |
+| edit_file, copy_file, move_file, rename_file, delete_file | false | true | false | false |
+
+`openWorldHint` is false everywhere: the server never reaches the network.
+`copy_file` is destructive because `overwrite: true` replaces a file.
+
+## Read tools
 
 | Tool | Required permission | Inputs (required **bold**) | Output |
 |---|---|---|---|

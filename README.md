@@ -2,7 +2,10 @@
 
 [![ci](https://github.com/mborchuk/ai-filesystem-access/actions/workflows/ci.yml/badge.svg)](https://github.com/mborchuk/ai-filesystem-access/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/mborchuk/ai-filesystem-access.svg)](https://pkg.go.dev/github.com/mborchuk/ai-filesystem-access)
+[![Release](https://img.shields.io/github/v/release/mborchuk/ai-filesystem-access)](https://github.com/mborchuk/ai-filesystem-access/releases/latest)
+[![Go version](https://img.shields.io/github/go-mod/go-version/mborchuk/ai-filesystem-access)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![M8ven Score](https://m8ven.ai/badge/mcp/mborchuk/ai-filesystem-access)](https://m8ven.ai/mcp/mborchuk/ai-filesystem-access?s=readme)
 
 Policy-controlled local filesystem access for AI assistants, over the Model
 Context Protocol (MCP). One filesystem engine, one authorization model, many
