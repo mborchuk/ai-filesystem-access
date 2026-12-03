@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CI pins its GitHub Actions to full commit SHAs (kept current by
+  Dependabot) and does not keep the checkout token on disk.
 - Every tool now declares all four MCP hints (`readOnlyHint`, `destructiveHint`,
   `idempotentHint`, `openWorldHint`) as explicit booleans; read-only tools
   previously omitted `destructiveHint`. `copy_file` is now marked destructive
