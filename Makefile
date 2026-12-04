@@ -1,5 +1,5 @@
 GO ?= go
-VERSION ?= 0.2.0
+VERSION ?= 0.2.1
 LDFLAGS := -s -w -X github.com/mborchuk/ai-filesystem-access/internal/mcpserver.Version=$(VERSION)
 
 .PHONY: build test test-short race vet fmt lint vuln schemas cross check
