@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — 2026-12-04
 
 - CI pins its GitHub Actions to full commit SHAs (kept current by
   Dependabot) and does not keep the checkout token on disk.

@@ -16,7 +16,7 @@ import (
 )
 
 // Version is the server version reported to MCP clients.
-var Version = "0.2.0"
+var Version = "0.2.1"
 
 // Instructions are sent to clients during initialization.
 const Instructions = `ai-filesystem-access provides policy-controlled access to the user's local filesystem.
