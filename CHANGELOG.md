@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 — 2026-12-20
 
 - Security: require Go 1.27.5. Go 1.27.4's standard library has four
   vulnerabilities fixed in 1.27.5 (GO-2026-7038 in `encoding/json`, which the
   server reaches when it decodes MCP messages; GO-2026-7049 and GO-2026-7051 in
   `net/http`; GO-2026-7052 in its HTTP/2 code). Rebuild with Go 1.27.5 or newer.
+- Dependencies: MCP Go SDK v1.9.1 (was v1.8.0), `golang.org/x/text` v0.45.0
+  (was v0.44.0).
 
 ## 0.2.1 — 2026-12-04
 
