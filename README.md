@@ -21,7 +21,7 @@ audit log. It never executes code.
 
 ## Quick start
 
-Install with Go 1.27+ (puts `ai-filesystem-access` in `$(go env GOPATH)/bin`):
+Install with Go 1.27.5+ (puts `ai-filesystem-access` in `$(go env GOPATH)/bin`):
 
 ```bash
 go install github.com/mborchuk/ai-filesystem-access/cmd/ai-filesystem-access@latest

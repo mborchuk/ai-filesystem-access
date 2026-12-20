@@ -2,7 +2,7 @@
 
 ## 1. Install the binary
 
-Requires Go 1.27+ to build (no runtime dependencies).
+Requires Go 1.27.5 or newer to build (no runtime dependencies).
 
 Quickest:
 
