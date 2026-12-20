@@ -1,6 +1,6 @@
 # Development
 
-Requirements: Go 1.27+ (see `go.mod`). `make vuln` fetches govulncheck on demand.
+Requirements: Go 1.27.5+ (see `go.mod`). `make vuln` fetches govulncheck on demand.
 
 ```bash
 make build        # bin/ai-filesystem-access
