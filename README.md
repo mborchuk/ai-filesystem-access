@@ -21,7 +21,19 @@ audit log. It never executes code.
 
 ## Quick start
 
-Install with Go 1.27.5+ (puts `ai-filesystem-access` in `$(go env GOPATH)/bin`):
+Download a prebuilt binary for macOS, Linux or Windows from the
+[latest release](https://github.com/mborchuk/ai-filesystem-access/releases/latest)
+— step-by-step commands with checksum checks are in
+[INSTALLATION.md](INSTALLATION.md#option-a--prebuilt-binary-recommended-no-go-needed).
+For example, on Apple Silicon:
+
+```bash
+curl -fsSLO https://github.com/mborchuk/ai-filesystem-access/releases/download/v0.2.2/ai-filesystem-access_0.2.2_darwin_arm64.tar.gz
+tar -xzf ai-filesystem-access_0.2.2_darwin_arm64.tar.gz
+sudo install -m 0755 ai-filesystem-access_0.2.2_darwin_arm64/ai-filesystem-access /usr/local/bin/
+```
+
+Or install with Go 1.27.5+ (puts `ai-filesystem-access` in `$(go env GOPATH)/bin`):
 
 ```bash
 go install github.com/mborchuk/ai-filesystem-access/cmd/ai-filesystem-access@latest

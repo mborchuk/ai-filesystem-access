@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Releases ship prebuilt binaries for macOS, Linux and Windows (amd64 and
+  arm64), with `SHA256SUMS` and GitHub build-provenance attestations, built by
+  the new `release-binaries` workflow. INSTALLATION.md and the README explain
+  how to download, verify and install them.
+
 ## 0.2.2 — 2026-12-20
 
 - Security: require Go 1.27.5. Go 1.27.4's standard library has four

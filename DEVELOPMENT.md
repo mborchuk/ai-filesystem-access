@@ -62,3 +62,17 @@ Inspector works too:
 2. Map it to an `Operation` in `internal/policy/ops.go` (and profiles) if new.
 3. Register it in `internal/mcpserver/server.go` with accurate annotations.
 4. Add permission and security tests; run `make schemas`; update MCP_TOOLS.md.
+
+## Releasing
+
+1. On a `release/vX.Y.Z` branch, bump `VERSION` in `Makefile`, `Version` in
+   `internal/mcpserver/server.go` and the README status line, and date the
+   `CHANGELOG.md` entry. Open a pull request and merge it when CI is green.
+2. Tag the merge commit (`git tag -a vX.Y.Z <sha>`, push the tag; only
+   maintainers can create `v*` tags) and publish a GitHub release titled
+   `vX.Y.Z`.
+3. Publishing the release runs `.github/workflows/release.yml`, which builds
+   every archive with `scripts/package.sh`, creates build-provenance
+   attestations and attaches the archives and `SHA256SUMS` to the release. To
+   rebuild an existing release's binaries, run the workflow by hand
+   (`gh workflow run release.yml -f tag=vX.Y.Z`).
