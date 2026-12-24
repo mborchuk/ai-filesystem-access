@@ -160,7 +160,11 @@ func (s *Store) write(r *Request) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path(r.ID))
+	if err := os.Rename(tmp, s.path(r.ID)); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // Get loads a request.
@@ -181,6 +185,9 @@ func (s *Store) Get(id string) (*Request, error) {
 	}
 	if r.ID != id {
 		return nil, ErrNotFound
+	}
+	if r.Status == StatusApproved && exists(s.marker(id)) {
+		r.Status = StatusUsed
 	}
 	return &r, nil
 }
@@ -254,7 +261,11 @@ func (s *Store) Consume(id, client, binding string) error {
 	r.Status = StatusUsed
 	now := s.now().UTC()
 	r.Decided = &now
-	return s.write(r)
+	// The marker alone makes the request used (see Get). Recording it in the
+	// file can fail on Windows while another process reads the file, and that
+	// must not cost the user the approval.
+	_ = s.write(r)
+	return nil
 }
 
 // RecentlyDenied reports whether the user denied an identical request less

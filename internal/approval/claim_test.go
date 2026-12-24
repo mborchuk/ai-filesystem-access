@@ -39,6 +39,9 @@ func TestConsumeSucceedsOnce(t *testing.T) {
 		if n := race(func() error { return s.Consume(r.ID, "a", "b") }); n != 1 {
 			t.Fatalf("round %d: one approval was consumed %d times", i, n)
 		}
+		if got, err := s.Get(r.ID); err != nil || got.Status != StatusUsed {
+			t.Fatalf("round %d: after use: %+v, %v; want status used", i, got, err)
+		}
 	}
 }
 
@@ -108,5 +111,26 @@ func TestGrantLifecycle(t *testing.T) {
 	left, _ := filepath.Glob(filepath.Join(s.dir, "*"))
 	if len(left) != 1 || filepath.Base(left[0]) != active+".json" {
 		t.Fatalf("files after purge: %v, want only %s.json", left, active)
+	}
+}
+
+// The marker decides, even when "used" could not be written to the request.
+func TestMarkerMakesRequestUsed(t *testing.T) {
+	s := NewStore(t.TempDir(), time.Hour)
+	r, err := s.Create(Request{Kind: KindOperation, Client: "a", Binding: "b"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Decide(r.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := claimMarker(s.marker(r.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Get(r.ID); err != nil || got.Status != StatusUsed {
+		t.Fatalf("got %+v, %v; want status used", got, err)
+	}
+	if err := s.Consume(r.ID, "a", "b"); err != ErrUsed {
+		t.Fatalf("consume: %v, want ErrUsed", err)
 	}
 }
