@@ -2,6 +2,10 @@
 
 ## 0.3.0 — 2026-12-24
 
+- Security: an approval can no longer be used more than once. Several identical
+  requests sent at the same moment with the same `approval_id` could each run
+  on one approval (all platforms, all earlier releases). The operation, paths
+  and parameters were still exactly the ones you approved.
 - **Ask mode** (`clients ask <id> on`, `ask_for_access: true`; off by default): a
   path that no rule covers asks for your approval instead of being denied.
   Access is limited to one path, read-only unless the client asks to write, and
