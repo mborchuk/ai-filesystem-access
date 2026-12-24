@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-24
 
 - **Ask mode** (`clients ask <id> on`, `ask_for_access: true`; off by default): a
   path that no rule covers asks for your approval instead of being denied.
