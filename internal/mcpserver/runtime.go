@@ -21,6 +21,7 @@ type Runtime struct {
 	Engine    *policy.Engine
 	Audit     *audit.Logger
 	Approvals *approval.Store
+	Grants    *approval.GrantStore
 	Service   *fsops.Service
 }
 
@@ -29,6 +30,9 @@ func AuditDir(l config.Locations) string { return filepath.Join(l.StateDir, "aud
 
 // ApprovalsDir returns the approvals directory for locations.
 func ApprovalsDir(l config.Locations) string { return filepath.Join(l.StateDir, "approvals") }
+
+// GrantsDir returns the temporary grants directory for locations.
+func GrantsDir(l config.Locations) string { return filepath.Join(l.StateDir, "grants") }
 
 // NewRuntime loads configuration and wires the engine. The configuration
 // directory and state directory are registered as hard boundaries.
@@ -52,6 +56,9 @@ func NewRuntime(loc config.Locations) (*Runtime, error) {
 	}
 	store := approval.NewStore(ApprovalsDir(loc), cfg.Approvals.TTL.Duration)
 	eng := policy.NewEngine(loader, loc.ConfigDir, loc.StateDir)
+	grants := approval.NewGrantStore(GrantsDir(loc))
+	eng.UseGrants(grants)
 	svc := fsops.New(eng, lg, store, AuditDir(loc))
-	return &Runtime{Locations: loc, Loader: loader, Engine: eng, Audit: lg, Approvals: store, Service: svc}, nil
+	svc.UseGrants(grants)
+	return &Runtime{Locations: loc, Loader: loader, Engine: eng, Audit: lg, Approvals: store, Grants: grants, Service: svc}, nil
 }

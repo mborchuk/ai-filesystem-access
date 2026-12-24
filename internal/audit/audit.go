@@ -33,7 +33,7 @@ type Event struct {
 	RequestedPath string    `json:"requested_path,omitempty"`
 	ResolvedPath  string    `json:"resolved_path,omitempty"`
 	DestPath      string    `json:"destination_path,omitempty"`
-	Decision      string    `json:"decision"` // allow | deny | error | approval_required
+	Decision      string    `json:"decision"` // allow | deny | error | approval_required; from the CLI: approved | denied | revoked
 	Code          string    `json:"code,omitempty"`
 	Reason        string    `json:"reason,omitempty"`
 	Result        string    `json:"result,omitempty"` // ok | failed

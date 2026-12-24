@@ -231,6 +231,25 @@ clients:
       - {path: "~/Work/project-a", access: read_write_no_delete}
 ```
 
+### Let the client ask for other files
+
+Paths without a rule are denied. To be asked for approval instead, turn on ask
+mode for a client:
+
+```bash
+ai-filesystem-access clients ask claude-desktop on
+```
+
+Then answer requests in a terminal (`once`, `temp`, `always`, `deny`):
+
+```bash
+ai-filesystem-access approvals watch
+```
+
+Each approval covers one path and is temporary unless you choose `always`.
+`deny` rules and sensitive files stay blocked. See
+[Ask mode](PERMISSIONS.md#ask-mode).
+
 ## Tools
 
 Read: `list_directory`, `read_file`, `read_multiple_files`, `search_files`,

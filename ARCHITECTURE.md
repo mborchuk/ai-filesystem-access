@@ -45,7 +45,7 @@ many AI clients through the Model Context Protocol (MCP).
 | `internal/pathsec` | Input validation and physical path resolution with identity tracking | stdlib, `x/text` |
 | `internal/config` | Schema, strict parsing, validation, permission checks, atomic save with backup, hot reload | `yaml` |
 | `internal/audit` | Structured audit log | stdlib |
-| `internal/approval` | Approval/permission request store | stdlib |
+| `internal/approval` | Approval/permission request store and temporary grants | `config` |
 | `internal/platform` | Per-platform configuration knowledge (snippets, safe JSON merge) | stdlib |
 | `internal/glob` | `**` glob matching for search | stdlib |
 
@@ -110,6 +110,7 @@ Every `fsops` method follows the same steps (see `internal/fsops/service.go`):
 | Config backups | `<config dir>/backups/` | Written before every CLI change |
 | Audit log | `<config dir>/state/audit/audit.jsonl` (+ rotated files) | Override state dir with `AI_FILESYSTEM_ACCESS_STATE_DIR` |
 | Approval requests | `<config dir>/state/approvals/` | One JSON file per request |
+| Temporary grants | `<config dir>/state/grants/` | One JSON file per grant; see [ADR-0006](docs/adr/0006-ask-mode.md) |
 
 The configuration directory and state directory are **hard boundaries**:
 they are denied for every client and every operation, regardless of rules.

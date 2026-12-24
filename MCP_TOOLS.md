@@ -28,6 +28,8 @@ approval flow works.
 |---|---|---|
 | `CONFIG_INVALID`, `CLIENT_UNKNOWN`, `CLIENT_DISABLED` | authorization | Policy unavailable or client not permitted |
 | `NO_MATCHING_RULE` | authorization | Default deny |
+| `SCOPE_TOO_BROAD` | authorization | A volume root, the home directory or a parent of it cannot be requested |
+| `DENIED_BY_USER` | authorization | The user recently denied this access request; do not ask again |
 | `DENIED_BY_RULE` | authorization | A deny rule covers the path |
 | `OPERATION_NOT_PERMITTED` | authorization | Profile lacks the operation |
 | `SENSITIVE_PATH` | authorization | Sensitive pattern not granted / laundering attempt |
@@ -35,7 +37,7 @@ approval flow works.
 | `HARDLINK_DENIED` | authorization | Multiply-linked file under `hard_links: deny` |
 | `HARD_BOUNDARY` | authorization | ai-filesystem-access's own config/state |
 | `POLICY_BOUNDARY` | authorization | Tree contains differently governed entries; rule roots can't be deleted/moved |
-| `APPROVAL_REQUIRED` | approval | User approval needed; `details.approval_id`, `details.command` |
+| `APPROVAL_REQUIRED` | approval | User approval needed; `details.approval_id`, `details.command`. If `details.access` is present (ask mode), repeat the call without `approval_id` after approval |
 | `APPROVAL_INVALID` | approval | Unknown, unapproved, denied, expired, used or mismatched approval |
 | `INVALID_PATH`, `PATH_NOT_ABSOLUTE`, `INVALID_ARGUMENT` | validation | Bad input |
 | `FILE_TOO_LARGE`, `LIMIT_EXCEEDED` | validation | Limits |
@@ -73,7 +75,7 @@ can decide when to ask the user before a call. A test
 | `get_file_info` | `metadata` | **path** (final symlink not followed) | type, size, mode, modified, hard_links, symlink_target, sensitive_matches, allowed_operations |
 | `get_file_hash` | `read` | **path** | algorithm (`sha256`), hash, size, modified |
 | `get_permissions` | — (own client only) | — | client, enabled, default_access, base_directory, rules[], rule_precedence, symlinks, hard_links, sensitive_patterns, limits, notes |
-| `check_access` | — (own client only) | **path**, operation | allowed, code, reason, governing_rule, allowed_operations, approval_may_be_required_for |
+| `check_access` | — (own client only) | **path**, operation | allowed, code, reason, governing_rule, allowed_operations, approval_may_be_required_for, can_ask_user |
 
 Security notes: listings show denied/sensitive entries as `restricted` with
 no details; searches skip denied subtrees and never follow symlinks; content

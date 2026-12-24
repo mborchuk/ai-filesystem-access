@@ -30,6 +30,9 @@ type App struct {
 	// Executable returns the absolute path of this binary (for setup).
 	Executable func() (string, error)
 	reader     *bufio.Reader
+	// pause waits before approvals watch looks for new requests again; it
+	// returns false to stop. Tests replace it.
+	pause func() bool
 }
 
 // NewApp returns an App wired to the process's standard streams.
@@ -49,12 +52,16 @@ Usage:
   ai-filesystem-access init [--force]
   ai-filesystem-access config validate|show|path|backups|restore <backup-file>|migrate
   ai-filesystem-access clients list|add <id>|remove <id>|enable <id>|disable <id>
+  ai-filesystem-access clients ask <id> on|off      (ask for approval on paths without a rule)
   ai-filesystem-access clients token-create <id> | token-revoke <id> <token-id>
   ai-filesystem-access permissions list [--client <id>]
   ai-filesystem-access permissions check --client <id> --path <p> --operation <op>
   ai-filesystem-access permissions grant --client <id> --path <p> --access <profile> [--operations a,b] [--allow-sensitive pat,...] [--require-approval t,...]
   ai-filesystem-access permissions revoke --client <id> --path <p>
-  ai-filesystem-access approvals list | show <id> | approve <id> | deny <id>
+  ai-filesystem-access approvals watch [--client <id>]
+  ai-filesystem-access approvals list | show <id> | deny <id> | purge
+  ai-filesystem-access approvals approve <id> [--once | --for 2h | --always]
+  ai-filesystem-access approvals grants [--client <id>] | revoke <grant-id> | revoke --all [--client <id>]
   ai-filesystem-access audit list [--client <id>] [--limit N] [--since 24h] [--json]
   ai-filesystem-access setup <platform> [--name files] [--client <id>] [--apply [--replace]] [--rollback]
   ai-filesystem-access doctor
@@ -166,14 +173,19 @@ func (a *App) confirm(prompt string) error {
 		return errors.New("this command increases an AI client's privileges and must be confirmed interactively in a terminal (stdin is not a TTY)")
 	}
 	fmt.Fprintf(a.Out, "%s\nType 'yes' to confirm: ", prompt)
-	if a.reader == nil {
-		a.reader = bufio.NewReader(a.In)
-	}
-	line, _ := a.reader.ReadString('\n')
-	if strings.TrimSpace(line) != "yes" {
+	line, _ := a.readLine()
+	if line != "yes" {
 		return errors.New("not confirmed; nothing was changed")
 	}
 	return nil
+}
+
+func (a *App) readLine() (string, error) {
+	if a.reader == nil {
+		a.reader = bufio.NewReader(a.In)
+	}
+	line, err := a.reader.ReadString('\n')
+	return strings.TrimSpace(line), err
 }
 
 func (a *App) serve(args []string) error {

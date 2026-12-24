@@ -22,15 +22,27 @@ type RuleView struct {
 	Operations         []string `json:"operations"`
 	AllowSensitive     []string `json:"allow_sensitive,omitempty"`
 	RequireApprovalFor []string `json:"require_approval_for,omitempty"`
+	Exact              bool     `json:"exact,omitempty" jsonschema:"the rule covers only this path, nothing below it"`
+}
+
+// GrantView is a client-visible description of temporary access.
+type GrantView struct {
+	Path       string   `json:"path"`
+	Access     string   `json:"access"`
+	Operations []string `json:"operations"`
+	Exact      bool     `json:"exact" jsonschema:"covers only this path, nothing below it"`
+	SingleUse  bool     `json:"single_use"`
+	Expires    string   `json:"expires"`
 }
 
 // PermissionsOutput is the output of get_permissions.
 type PermissionsOutput struct {
 	Client             string         `json:"client"`
 	Enabled            bool           `json:"enabled"`
-	DefaultAccess      string         `json:"default_access"`
+	DefaultAccess      string         `json:"default_access" jsonschema:"what happens to paths no rule covers: deny, or ask (the user is asked to approve)"`
 	BaseDirectory      string         `json:"base_directory,omitempty"`
 	Rules              []RuleView     `json:"rules"`
+	TemporaryAccess    []GrantView    `json:"temporary_access,omitempty" jsonschema:"access the user approved for a limited time"`
 	RulePrecedence     string         `json:"rule_precedence"`
 	Symlinks           string         `json:"symlinks"`
 	HardLinks          string         `json:"hard_links"`
@@ -62,6 +74,10 @@ func (s *Service) GetPermissions(ctx context.Context, c Caller) (out *Permission
 			"Operations listed in require_approval_for need the user to approve them in a terminal: ai-filesystem-access approvals approve <id>.",
 			"Permissions can only be changed by the user with the ai-filesystem-access CLI; use request_permission to ask for more access.",
 		}}
+	if cl.AskForAccess {
+		out.DefaultAccess = "ask"
+		out.RulePrecedence = strings.Replace(out.RulePrecedence, "no matching rule means deny", "no matching rule means the user is asked to approve", 1)
+	}
 	if !cl.Enabled {
 		return out, nil
 	}
@@ -78,7 +94,15 @@ func (s *Service) GetPermissions(ctx context.Context, c Caller) (out *Permission
 				rv.RequireApprovalFor = o.cfg.EffectiveApprovalTriggers(cl, r.Config)
 			}
 		}
+		rv.Exact = r.Exact
 		out.Rules = append(out.Rules, rv)
+	}
+	for _, r := range o.snap.Grants {
+		gv := GrantView{Path: r.Path, Access: string(r.Access), Operations: []string{}, Exact: r.Exact, SingleUse: r.Grant.Once, Expires: r.Grant.Expires.Format(time.RFC3339)}
+		for _, op := range r.Ops {
+			gv.Operations = append(gv.Operations, string(op))
+		}
+		out.TemporaryAccess = append(out.TemporaryAccess, gv)
 	}
 	return out, nil
 }
@@ -101,6 +125,7 @@ type CheckAccessOutput struct {
 	GoverningRule     map[string]any `json:"governing_rule,omitempty"`
 	AllowedOperations []string       `json:"allowed_operations"`
 	ApprovalTriggers  []string       `json:"approval_may_be_required_for,omitempty"`
+	CanAsk            bool           `json:"can_ask_user,omitempty" jsonschema:"true when attempting the operation asks the user to approve access"`
 }
 
 // CheckAccess explains whether an operation would be allowed (dry run).
@@ -125,6 +150,13 @@ func (s *Service) CheckAccess(ctx context.Context, c Caller, in CheckAccessInput
 		out.Operation = ""
 	}
 	d := o.snap.Decide(op, res)
+	if !d.Allowed {
+		var a *policy.Ask
+		if a, d = o.snap.AskFor(op, res, d); a != nil {
+			out.CanAsk = true
+			d.Reason += "; attempting the operation asks the user to approve access"
+		}
+	}
 	out.Allowed, out.Code, out.Reason, out.GoverningRule = d.Allowed, d.Code, d.Reason, d.GoverningRule()
 	if in.Operation == "" {
 		out.Allowed = len(out.AllowedOperations) > 0
@@ -136,7 +168,7 @@ func (s *Service) CheckAccess(ctx context.Context, c Caller, in CheckAccessInput
 
 // RequestPermissionInput is the input of request_permission.
 type RequestPermissionInput struct {
-	Path   string `json:"path" jsonschema:"directory the client needs access to"`
+	Path   string `json:"path" jsonschema:"directory or single file the client needs access to"`
 	Access string `json:"access" jsonschema:"requested profile: read_only, read_write_no_delete or read_write"`
 	Reason string `json:"reason" jsonschema:"short justification shown to the user (max 500 characters)"`
 }
@@ -172,10 +204,15 @@ func (s *Service) RequestPermission(ctx context.Context, c Caller, in RequestPer
 	if d := o.snap.Decide(policy.OpList, res); d.Code == policy.CodeHardBoundary {
 		return nil, o.denied(d)
 	}
+	// Any existing non-directory is requested as exactly that path.
+	exact := res.Exists() && !res.Info().IsDir()
+	if !exact && policy.TooBroad(res) {
+		return nil, newErr(policy.CodeTooBroad, "this directory is too broad to request (a volume root, the home directory or a parent of it); ask for a more specific directory")
+	}
 	reason := audit.Sanitize(strings.TrimSpace(in.Reason), 500)
 	params := map[string]string{"access": in.Access}
 	r, err := s.approvals.Create(approval.Request{Kind: approval.KindPermission, Client: c.ClientID, Paths: []string{res.Path()},
-		RequestedAccess: in.Access, Reason: reason, Params: params,
+		RequestedAccess: in.Access, Exact: exact, Reason: reason, Params: params,
 		Binding: approval.Binding(c.ClientID, "permission", []string{res.Path()}, params)}, o.cfg.Limits.MaxPendingRequests)
 	if err != nil {
 		return nil, newErr(CodeLimitExceeded, "could not create request: %v", err)

@@ -139,6 +139,16 @@ client** that can only interact through MCP.
   and is consumed atomically exactly once. AI-supplied strings such as
   "yes"/"approved" or fabricated ids are rejected (tested).
 - The approval store is inside a hard boundary.
+- **Ask mode** (`ask_for_access`, off by default) turns "no rule covers this
+  path" into a request. Approved access is a grant for one client, one real path
+  and one profile; it expires, can be single-use and can be revoked. Grants never
+  override `deny` rules, configured rules, sensitive patterns or hard
+  boundaries, are ignored when the path later leads through a symlink, and are
+  created only by the CLI on an interactive terminal. Approvals, denials and
+  revocations are written to the audit log. See
+  [ADR-0006](docs/adr/0006-ask-mode.md).
+- Prompts replace non-printable and bidirectional characters in paths, so a
+  file name cannot disguise what you approve.
 
 ### No code execution
 - There is no tool that executes programs, shells, scripts or subprocesses,
@@ -229,6 +239,6 @@ client** that can only interact through MCP.
 Unicode/case aliases, absolute/relative/nested symlink escapes, symlink
 policy, hard links, special files, sensitive files and laundering, hard
 boundaries, unauthorized copy/move, recursive and bulk delete safeguards,
-approval forgery/reuse/mismatch, concurrent modification, limits, audit
+approval forgery/reuse/mismatch, ask-mode grants (scope, expiry, swapped paths, single use), concurrent modification, limits, audit
 content) and `internal/fsops/toctou_test.go` (deterministic race
 simulation). All tests use temporary directories with synthetic files.

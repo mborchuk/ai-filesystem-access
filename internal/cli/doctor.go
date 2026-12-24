@@ -73,7 +73,7 @@ func (a *App) doctor(args []string) error {
 				warn("%s: disabled", id)
 				continue
 			}
-			if len(c.Directories) == 0 {
+			if len(c.Directories) == 0 && !c.AskForAccess {
 				warn("%s: enabled but has no rules (everything denied)", id)
 				continue
 			}
@@ -83,7 +83,7 @@ func (a *App) doctor(args []string) error {
 					allowed++
 				}
 			}
-			ok("%s: %d rule(s), %d granting access", id, len(c.Directories), allowed)
+			ok("%s: %d rule(s), %d granting access; other paths: %s", id, len(c.Directories), allowed, otherPaths(c))
 		}
 	}
 

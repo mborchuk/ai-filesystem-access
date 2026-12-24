@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Ask mode** (`clients ask <id> on`, `ask_for_access: true`; off by default): a
+  path that no rule covers asks for your approval instead of being denied.
+  Access is limited to one path, read-only unless the client asks to write, and
+  temporary (`approvals.grant_ttl`, default 1 hour), single-use or permanent as
+  you choose. `deny` rules, configured rules, sensitive files and
+  ai-filesystem-access's own files are never offered. See PERMISSIONS.md.
+- `approvals watch` shows requests as they arrive and asks what to do;
+  `approvals approve` accepts `--once`, `--for` and `--always`; `approvals
+  grants` and `approvals revoke` manage temporary access. Your decisions are
+  written to the audit log.
+- Rules can cover a single file (`exact: true`); rules on a file now work, and
+  `request_permission` on a file covers only that file.
+- `request_permission` refuses a volume root, the home directory and its
+  parents, and approving a request no longer replaces a `deny` rule.
+- Approval prompts replace control and bidirectional characters in paths.
+- An older release rejects a configuration that uses the new keys
+  (`ask_for_access`, `exact`, `grant_ttl`): restart the AI clients after
+  updating, before you turn ask mode on.
 - Releases ship prebuilt binaries for macOS, Linux and Windows (amd64 and
   arm64), with `SHA256SUMS` and GitHub build-provenance attestations, built by
   the new `release-binaries` workflow. INSTALLATION.md and the README explain

@@ -42,6 +42,7 @@ limits:                          # 0/omitted = default shown
 approvals:
   required_for: [recursive_delete, bulk]   # delete | recursive_delete | overwrite | move | bulk
   ttl: 30m                       # pending requests expire; approvals are usable for one ttl
+  grant_ttl: 1h                  # how long approved temporary access lasts (at most 24h)
 
 audit:
   enabled: true
@@ -60,6 +61,7 @@ clients:
     enabled: true
     description: "optional"
     base_directory: "~/Work"     # for relative paths; default: first allow rule
+    ask_for_access: false        # true: paths without a rule ask for your approval instead of being denied
     require_approval: [delete]   # adds triggers for this client
     allow_permission_requests: true
     expose_audit_summary: true
@@ -68,6 +70,7 @@ clients:
     directories:
       - path: "~/Work"           # absolute or ~/...; no $ENV expansion
         access: read_write       # deny | read_only | read_write_no_delete | read_write | custom | full_access
+        exact: false             # true: only this path (one file), nothing below it; not valid with deny
         operations: []           # only for custom
         allow_sensitive: []      # sensitive patterns explicitly granted under this rule
         require_approval: []     # adds triggers for paths governed by this rule
@@ -115,7 +118,7 @@ See [`config/examples/`](config/examples/):
 | Variable | Effect |
 |---|---|
 | `AI_FILESYSTEM_ACCESS_CONFIG` | Configuration file path (when `--config` is not given) |
-| `AI_FILESYSTEM_ACCESS_STATE_DIR` | State directory (audit log, approvals); default `<config dir>/state` |
+| `AI_FILESYSTEM_ACCESS_STATE_DIR` | State directory (audit log, approvals, temporary grants); default `<config dir>/state` |
 
 ## Backup, recovery and migration
 

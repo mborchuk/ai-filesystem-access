@@ -117,7 +117,23 @@ type Approvals struct {
 	RequiredFor []string `yaml:"required_for"`
 	// TTL is how long a pending or approved request remains usable.
 	TTL Duration `yaml:"ttl"`
+	// GrantTTL is how long temporary access lasts once the user approves it
+	// (default 1h, at most MaxGrantTTL).
+	// It is left out of the file while unset, so servers of an older release
+	// that are still running keep accepting a configuration saved by this one.
+	GrantTTL Duration `yaml:"grant_ttl,omitempty"`
 }
+
+// GrantDuration returns GrantTTL or its default.
+func (a Approvals) GrantDuration() time.Duration {
+	if a.GrantTTL.Duration == 0 {
+		return time.Hour
+	}
+	return a.GrantTTL.Duration
+}
+
+// MaxGrantTTL bounds temporary grants; longer access belongs in a rule.
+const MaxGrantTTL = 24 * time.Hour
 
 // Audit configures the audit log.
 type Audit struct {
@@ -149,6 +165,9 @@ type Client struct {
 	BaseDirectory string `yaml:"base_directory,omitempty"`
 	// RequireApproval adds approval triggers for this client.
 	RequireApproval []string `yaml:"require_approval,omitempty"`
+	// AskForAccess turns "no rule covers this path" into a request for the
+	// user's approval instead of a plain denial (default false).
+	AskForAccess bool `yaml:"ask_for_access,omitempty"`
 	// AllowPermissionRequests enables the request_permission tool (default true).
 	AllowPermissionRequests *bool `yaml:"allow_permission_requests,omitempty"`
 	// ExposeAuditSummary enables get_audit_summary for this client's own events (default true).
@@ -169,6 +188,9 @@ type HTTPToken struct {
 type DirRule struct {
 	Path   string `yaml:"path"`
 	Access Access `yaml:"access"`
+	// Exact limits the rule to the path itself (typically a single file):
+	// nothing below it is covered, even if it later becomes a directory.
+	Exact bool `yaml:"exact,omitempty"`
 	// Operations is required for (and only valid with) access: custom.
 	Operations []string `yaml:"operations,omitempty"`
 	// AllowSensitive names sensitive patterns explicitly granted under this rule.
@@ -314,6 +336,9 @@ func (c *Config) Validate(knownOps []string) error {
 			add("approvals.required_for: unknown trigger %q", t)
 		}
 	}
+	if g := c.Approvals.GrantTTL.Duration; g < 0 || g > MaxGrantTTL {
+		add("approvals.grant_ttl: must be between 0 and %s", MaxGrantTTL)
+	}
 	for _, pat := range append(append([]string{}, c.Sensitive.Patterns...), c.Sensitive.Exceptions...) {
 		if err := validatePattern(pat); err != nil {
 			add("sensitive: pattern %q: %v", pat, err)
@@ -377,6 +402,9 @@ func (c *Config) Validate(knownOps []string) error {
 			}
 			if r.Access == AccessDeny && (len(r.AllowSensitive) > 0 || len(r.RequireApproval) > 0) {
 				add("%s: allow_sensitive/require_approval are meaningless on a deny rule", where)
+			}
+			if r.Access == AccessDeny && r.Exact {
+				add("%s.exact: a deny rule always covers everything below its path", where)
 			}
 			for _, s := range r.AllowSensitive {
 				if err := validatePattern(s); err != nil {

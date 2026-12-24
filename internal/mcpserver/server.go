@@ -25,6 +25,7 @@ const Instructions = `ai-filesystem-access provides policy-controlled access to 
 - Before modifying a file you have read, pass the sha256 from read_file as expected_sha256 so concurrent changes are detected.
 - Prefer edit_file for targeted changes; write_file replaces the whole file atomically.
 - Some operations require the user's approval. Such calls fail with APPROVAL_REQUIRED and an approval_id; tell the user to run the shown command in their terminal, then retry the identical call with that approval_id. You cannot approve requests yourself.
+- When get_permissions reports default_access "ask", using a path that no rule covers asks the user the same way: request only the paths you need, tell the user why, and after approval repeat the identical call without an approval_id. If the user denied it (DENIED_BY_USER), do not try again.
 - Sensitive files (keys, credentials, .env, browser data) are denied unless the user explicitly granted them.
 - This server never executes programs or shell commands.`
 
@@ -146,7 +147,7 @@ func registerTools(s *mcp.Server, svc *fsops.Service, b *binder) {
 
 	// ---- administrative (self-service, non-privileged) ----
 	add(s, b, &mcp.Tool{Name: "request_permission", Annotations: hints("Request more access", false, false, false, false),
-		Description: "Ask the user for additional access to a directory. This only records a request; nothing changes until the user approves it in a terminal with `ai-filesystem-access approvals approve <id>`."},
+		Description: "Ask the user for additional access to a directory or a single file. This only records a request; nothing changes until the user approves it in a terminal with `ai-filesystem-access approvals approve <id>`."},
 		svc.RequestPermission)
 	add(s, b, &mcp.Tool{Name: "get_audit_summary", Annotations: hints("My audit summary", true, false, true, false),
 		Description: "Summarize this client's own recent audit events (counts by operation and decision, recent denials)."},
