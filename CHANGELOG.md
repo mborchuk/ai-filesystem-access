@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-24
 
 - Security: an approval can no longer be used more than once. Several identical
   requests sent at the same moment with the same `approval_id` could each run
