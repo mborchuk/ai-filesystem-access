@@ -43,6 +43,8 @@ approvals:
   # Triggers: delete, recursive_delete, overwrite, move, bulk
   required_for: [recursive_delete, bulk]
   ttl: 30m
+  # How long temporary access lasts once you approve it (at most 24h).
+  grant_ttl: 1h
 
 audit:
   enabled: true
@@ -225,7 +227,7 @@ func (a *App) clientsCmd(args []string) error {
 		return err
 	}
 	if len(pos) == 0 {
-		return errors.New("usage: ai-filesystem-access clients list|add|remove|enable|disable|token-create|token-revoke")
+		return errors.New("usage: ai-filesystem-access clients list|add|remove|enable|disable|ask|token-create|token-revoke")
 	}
 	loc, err := a.locations(*cfgPath)
 	if err != nil {
@@ -244,11 +246,11 @@ func (a *App) clientsCmd(args []string) error {
 	switch pos[0] {
 	case "list":
 		tw := tabwriter.NewWriter(a.Out, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "CLIENT\tENABLED\tRULES\tHTTP TOKENS\tDESCRIPTION")
+		fmt.Fprintln(tw, "CLIENT\tENABLED\tRULES\tOTHER PATHS\tHTTP TOKENS\tDESCRIPTION")
 		ids := sortedClients(cfg)
 		for _, id := range ids {
 			c := cfg.Clients[id]
-			fmt.Fprintf(tw, "%s\t%v\t%d\t%d\t%s\n", id, c.Enabled, len(c.Directories), len(c.HTTPTokens), c.Description)
+			fmt.Fprintf(tw, "%s\t%v\t%d\t%s\t%d\t%s\n", id, c.Enabled, len(c.Directories), otherPaths(c), len(c.HTTPTokens), c.Description)
 		}
 		return tw.Flush()
 	case "add":
@@ -265,7 +267,7 @@ func (a *App) clientsCmd(args []string) error {
 		cfg.Clients[id] = &config.Client{Enabled: true, Description: *desc, Directories: []config.DirRule{}}
 		fmt.Fprintf(a.Out, "Added client %q with no access (default deny). Grant access with:\n  ai-filesystem-access permissions grant --client %s --path <dir> --access read_only\n", id, id)
 		return a.save(loc, cfg)
-	case "remove", "disable", "enable", "token-create", "token-revoke":
+	case "remove", "disable", "enable", "ask", "token-create", "token-revoke":
 		if err := need(2); err != nil {
 			return err
 		}
@@ -284,6 +286,23 @@ func (a *App) clientsCmd(args []string) error {
 				return err
 			}
 			c.Enabled = true
+		case "ask":
+			if err := need(3); err != nil {
+				return err
+			}
+			switch pos[2] {
+			case "on":
+				if err := a.confirm(fmt.Sprintf("Let client %q ask for your approval when it uses a path that no rule covers?\nNothing is granted by this alone; you decide each request. Deny rules and sensitive files stay blocked.", id)); err != nil {
+					return err
+				}
+				c.AskForAccess = true
+				fmt.Fprintln(a.Out, "Answer requests with: ai-filesystem-access approvals watch")
+			case "off":
+				c.AskForAccess = false
+				fmt.Fprintln(a.Out, "Access that is already approved stays until it expires: ai-filesystem-access approvals grants")
+			default:
+				return errors.New("usage: ai-filesystem-access clients ask <id> on|off")
+			}
 		case "token-create":
 			if err := a.confirm(fmt.Sprintf("Create an HTTP bearer token for client %q? Anyone with the token gets this client's access over http://127.0.0.1.", id)); err != nil {
 				return err
@@ -369,7 +388,10 @@ func (a *App) permissionsCmd(args []string) error {
 				state = "DISABLED"
 			}
 			fmt.Fprintf(a.Out, "%s (%s)\n", id, state)
-			if len(c.Directories) == 0 {
+			if c.AskForAccess {
+				fmt.Fprintln(a.Out, "  (paths without a rule: asks for your approval)")
+			}
+			if len(c.Directories) == 0 && !c.AskForAccess {
 				fmt.Fprintln(a.Out, "  (no rules: everything denied)")
 			}
 			for _, r := range c.Directories {
@@ -379,6 +401,9 @@ func (a *App) permissionsCmd(args []string) error {
 					names[i] = string(o)
 				}
 				fmt.Fprintf(a.Out, "  %-40s %-22s %s\n", r.Path, r.Access, strings.Join(names, ","))
+				if r.Exact {
+					fmt.Fprintf(a.Out, "  %-40s exact: only this path\n", "")
+				}
 				if len(r.AllowSensitive) > 0 {
 					fmt.Fprintf(a.Out, "  %-40s allow_sensitive: %v\n", "", r.AllowSensitive)
 				}
@@ -396,6 +421,7 @@ func (a *App) permissionsCmd(args []string) error {
 			return fmt.Errorf("unknown operation %q", *op)
 		}
 		eng := policy.NewEngine(config.NewStaticLoader(cfg), loc.ConfigDir, loc.StateDir)
+		eng.UseGrants(approval.NewGrantStore(mcpserver.GrantsDir(loc)))
 		snap := eng.Snapshot(*client)
 		noFollow := *op == "delete" || *op == "move" || *op == "rename" || *op == "metadata"
 		res, err := pathsec.Resolve(*path, pathsec.Options{Base: snap.BaseDirectory(), NoFollowFinal: noFollow})
@@ -406,6 +432,11 @@ func (a *App) permissionsCmd(args []string) error {
 		verdict := "DENIED"
 		if d.Allowed {
 			verdict = "ALLOWED"
+		} else {
+			var ask *policy.Ask
+			if ask, d = snap.AskFor(policy.Operation(*op), res, d); ask != nil {
+				verdict = "ASKS FOR APPROVAL"
+			}
 		}
 		fmt.Fprintf(a.Out, "%s: client=%s operation=%s path=%s\n  resolved: %s\n  code:     %s\n  reason:   %s\n", verdict, *client, *op, *path, res.Path(), d.Code, d.Reason)
 		if d.Allowed && len(d.ApprovalTriggers) > 0 {
@@ -442,6 +473,13 @@ func (a *App) permissionsCmd(args []string) error {
 		return a.save(loc, cfg)
 	}
 	return fmt.Errorf("unknown permissions subcommand %q", pos[0])
+}
+
+func otherPaths(c *config.Client) string {
+	if c.AskForAccess {
+		return "ask"
+	}
+	return "deny"
 }
 
 func findRule(c *config.Client, p string) int {
@@ -495,147 +533,6 @@ func (a *App) applyGrant(loc config.Locations, cfg *config.Config, id string, c 
 	return a.save(loc, cfg)
 }
 
-func (a *App) approvalsCmd(args []string) error {
-	fs, cfgPath := a.flags("approvals")
-	all := fs.Bool("all", false, "include decided and expired requests")
-	pos, err := parse(fs, args)
-	if err != nil {
-		return err
-	}
-	if len(pos) == 0 {
-		pos = []string{"list"}
-	}
-	loc, err := a.locations(*cfgPath)
-	if err != nil {
-		return err
-	}
-	cfg, err := a.load(loc)
-	if err != nil {
-		return err
-	}
-	store := approval.NewStore(mcpserver.ApprovalsDir(loc), cfg.Approvals.TTL.Duration)
-	switch pos[0] {
-	case "list":
-		list, err := store.List()
-		if err != nil {
-			return err
-		}
-		tw := tabwriter.NewWriter(a.Out, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(tw, "ID\tKIND\tCLIENT\tSTATUS\tREQUEST\tEXPIRES")
-		n := 0
-		for _, r := range list {
-			expired := time.Now().After(r.Expires)
-			if !*all && (r.Status != approval.StatusPending || expired) {
-				continue
-			}
-			st := r.Status
-			if expired && st == approval.StatusPending {
-				st = "expired"
-			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Kind, r.Client, st, summary(r), r.Expires.Local().Format("15:04:05"))
-			n++
-		}
-		tw.Flush()
-		if n == 0 {
-			fmt.Fprintln(a.Out, "(no pending requests)")
-		}
-		return nil
-	case "show", "approve", "deny":
-		if len(pos) < 2 {
-			return fmt.Errorf("usage: ai-filesystem-access approvals %s <id>", pos[0])
-		}
-		r, err := store.Get(pos[1])
-		if err != nil {
-			return err
-		}
-		detail := describe(r)
-		if pos[0] == "show" {
-			fmt.Fprintln(a.Out, detail)
-			return nil
-		}
-		if pos[0] == "deny" {
-			if _, err := store.Decide(r.ID, false); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.Out, "Denied", r.ID)
-			return nil
-		}
-		if r.Status != approval.StatusPending {
-			return fmt.Errorf("request is %s", r.Status)
-		}
-		if err := a.confirm(detail + "\nApprove this request?"); err != nil {
-			return err
-		}
-		if r.Kind == approval.KindPermission {
-			c, ok := cfg.Clients[r.Client]
-			if !ok {
-				return fmt.Errorf("client %q no longer exists", r.Client)
-			}
-			rule := config.DirRule{Path: r.Paths[0], Access: config.Access(r.RequestedAccess)}
-			if i := findRule(c, rule.Path); i >= 0 {
-				c.Directories[i].Access = rule.Access
-			} else {
-				c.Directories = append(c.Directories, rule)
-			}
-			if err := cfg.Validate(policy.OperationNames()); err != nil {
-				return err
-			}
-			if err := a.save(loc, cfg); err != nil {
-				return err
-			}
-		}
-		if _, err := store.Decide(r.ID, true); err != nil {
-			return err
-		}
-		if r.Kind == approval.KindOperation {
-			fmt.Fprintf(a.Out, "Approved %s. The AI client can now retry the operation once with approval_id=%s (valid for %s).\n", r.ID, r.ID, cfg.Approvals.TTL.Duration)
-		} else {
-			fmt.Fprintf(a.Out, "Approved %s: client %s now has %s on %s.\n", r.ID, r.Client, r.RequestedAccess, r.Paths[0])
-		}
-		return nil
-	case "purge":
-		fmt.Fprintf(a.Out, "Removed %d old request(s)\n", store.Purge())
-		return nil
-	}
-	return fmt.Errorf("unknown approvals subcommand %q", pos[0])
-}
-
-func summary(r *approval.Request) string {
-	if r.Kind == approval.KindPermission {
-		return fmt.Sprintf("grant %s on %s", r.RequestedAccess, r.Paths[0])
-	}
-	s := r.Operation + " " + strings.Join(r.Paths, " -> ")
-	if e := r.Params["entries"]; e != "" && e != "1" {
-		s += fmt.Sprintf(" (%s entries)", e)
-	}
-	return s
-}
-
-func describe(r *approval.Request) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Request %s\n  kind:     %s\n  client:   %s\n  status:   %s\n  created:  %s\n  expires:  %s\n", r.ID, r.Kind, r.Client, r.Status,
-		r.Created.Local().Format(time.RFC1123), r.Expires.Local().Format(time.RFC1123))
-	if r.Kind == approval.KindPermission {
-		fmt.Fprintf(&b, "  access:   %s\n  path:     %s\n  reason:   %q (written by the AI client)\n", r.RequestedAccess, r.Paths[0], r.Reason)
-	} else {
-		fmt.Fprintf(&b, "  operation: %s\n  triggers:  %v\n", r.Operation, r.Triggers)
-		for _, p := range r.Paths {
-			fmt.Fprintf(&b, "  path:      %s\n", p)
-		}
-		keys := make([]string, 0, len(r.Params))
-		for k := range r.Params {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if r.Params[k] != "" {
-				fmt.Fprintf(&b, "  %s: %s\n", k, r.Params[k])
-			}
-		}
-	}
-	return b.String()
-}
-
 func (a *App) auditCmd(args []string) error {
 	fs, cfgPath := a.flags("audit")
 	client := fs.String("client", "", "only this client")
@@ -663,7 +560,7 @@ func (a *App) auditCmd(args []string) error {
 		return err
 	}
 	if *denied {
-		evs = slices.DeleteFunc(evs, func(e audit.Event) bool { return e.Decision == "allow" })
+		evs = slices.DeleteFunc(evs, func(e audit.Event) bool { return slices.Contains([]string{"allow", "approved", "revoked"}, e.Decision) })
 	}
 	if *limit > 0 && len(evs) > *limit {
 		evs = evs[len(evs)-*limit:]

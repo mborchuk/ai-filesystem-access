@@ -149,6 +149,7 @@ type Service struct {
 	engine    *policy.Engine
 	audit     *audit.Logger
 	approvals *approval.Store
+	grants    *approval.GrantStore
 	auditDir  string
 	now       func() time.Time
 }
@@ -168,6 +169,8 @@ type op struct {
 	cfg    *config.Config
 	start  time.Time
 	ev     audit.Event
+	// claimed lists single-use grants consumed by this request.
+	claimed []string
 }
 
 func (s *Service) begin(ctx context.Context, c Caller, tool, operation string) *op {
@@ -200,6 +203,7 @@ func (o *op) end(err error) error {
 		o.ev.Decision = "error"
 	}
 	if e.Code == CodeApprovalRequired {
+		o.releaseGrants()
 		o.ev.Decision = "approval_required"
 	}
 	o.ev.Result = "failed"
@@ -215,7 +219,7 @@ func (o *op) end(err error) error {
 func category(code string) string {
 	switch code {
 	case policy.CodeDenyRule, policy.CodeNoRule, policy.CodeOpNotPermitted, policy.CodeSensitive, policy.CodeHardBoundary,
-		policy.CodeSymlinkDenied, policy.CodeClientDisabled, policy.CodeClientUnknown, policy.CodeConfigInvalid, CodeHardLink, CodePolicyBoundary:
+		policy.CodeSymlinkDenied, policy.CodeClientDisabled, policy.CodeClientUnknown, policy.CodeConfigInvalid, policy.CodeTooBroad, CodeDeniedByUser, CodeHardLink, CodePolicyBoundary:
 		return "authorization"
 	case pathsec.CodeInvalidPath, pathsec.CodeNotAbsolute, CodeInvalidArgument, CodeLimitExceeded, CodeTooLarge:
 		return "validation"
@@ -257,9 +261,9 @@ func (o *op) resolve(input string, noFollowFinal bool) (*pathsec.Resolved, error
 func (o *op) authorize(operation policy.Operation, res *pathsec.Resolved) (policy.Decision, error) {
 	d := o.snap.Decide(operation, res)
 	if !d.Allowed {
-		return d, o.denied(d)
+		return d, o.ask(operation, res, d)
 	}
-	return d, nil
+	return d, o.useGrant(d)
 }
 
 func (o *op) denied(d policy.Decision) error {

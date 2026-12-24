@@ -22,7 +22,7 @@ internal/pathsec/       input validation, physical resolution, identity
 internal/policy/        authorization engine, profiles, sensitive patterns
 internal/fsops/         filesystem engine (every operation)
 internal/audit/         audit log
-internal/approval/      approval store
+internal/approval/      approval store, temporary grants
 internal/mcpserver/     MCP tools, stdio + loopback HTTP transports
 internal/cli/           CLI commands
 internal/platform/      per-platform client configuration

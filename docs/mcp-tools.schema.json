@@ -49,6 +49,10 @@
             "array"
           ]
         },
+        "can_ask_user": {
+          "description": "true when attempting the operation asks the user to approve access",
+          "type": "boolean"
+        },
         "code": {
           "type": "string"
         },
@@ -632,6 +636,7 @@
           "type": "string"
         },
         "default_access": {
+          "description": "what happens to paths no rule covers: deny, or ask (the user is asked to approve)",
           "type": "string"
         },
         "enabled": {
@@ -674,6 +679,10 @@
                   "null",
                   "array"
                 ]
+              },
+              "exact": {
+                "description": "the rule covers only this path, nothing below it",
+                "type": "boolean"
               },
               "exists": {
                 "type": "boolean"
@@ -728,6 +737,52 @@
         },
         "symlinks": {
           "type": "string"
+        },
+        "temporary_access": {
+          "description": "access the user approved for a limited time",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "access": {
+                "type": "string"
+              },
+              "exact": {
+                "description": "covers only this path, nothing below it",
+                "type": "boolean"
+              },
+              "expires": {
+                "type": "string"
+              },
+              "operations": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "single_use": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "access",
+              "operations",
+              "exact",
+              "single_use",
+              "expires"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -1177,7 +1232,7 @@
       "readOnlyHint": false,
       "title": "Request more access"
     },
-    "description": "Ask the user for additional access to a directory. This only records a request; nothing changes until the user approves it in a terminal with `ai-filesystem-access approvals approve \u003cid\u003e`.",
+    "description": "Ask the user for additional access to a directory or a single file. This only records a request; nothing changes until the user approves it in a terminal with `ai-filesystem-access approvals approve \u003cid\u003e`.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1186,7 +1241,7 @@
           "type": "string"
         },
         "path": {
-          "description": "directory the client needs access to",
+          "description": "directory or single file the client needs access to",
           "type": "string"
         },
         "reason": {

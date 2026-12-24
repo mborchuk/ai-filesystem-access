@@ -3,7 +3,9 @@ package policy
 import (
 	"fmt"
 	"slices"
+	"time"
 
+	"github.com/mborchuk/ai-filesystem-access/internal/approval"
 	"github.com/mborchuk/ai-filesystem-access/internal/config"
 	"github.com/mborchuk/ai-filesystem-access/internal/pathsec"
 )
@@ -27,7 +29,12 @@ type Engine struct {
 	loader *config.Loader
 	// protected are hard boundaries that no rule can grant (config, state).
 	protected []string
+	// grants supplies temporary access approved by the user (may be nil).
+	grants *approval.GrantStore
 }
+
+// UseGrants makes snapshots honour temporary grants from st.
+func (e *Engine) UseGrants(st *approval.GrantStore) { e.grants = st }
 
 // NewEngine creates an engine. protectedPaths are always denied.
 func NewEngine(loader *config.Loader, protectedPaths ...string) *Engine {
@@ -44,14 +51,20 @@ type Rule struct {
 	Ops       []Operation
 	Config    *config.DirRule
 	Protected bool
+	// Exact rules cover only their own path, never anything below it.
+	Exact bool
+	// Grant is set for temporary access approved by the user.
+	Grant *approval.Grant
 }
 
 // Snapshot is an immutable view of the policy for one client and one request.
 type Snapshot struct {
-	Config    *config.Config
-	ClientID  string
-	Client    *config.Client
-	Rules     []*Rule
+	Config   *config.Config
+	ClientID string
+	Client   *config.Client
+	Rules    []*Rule
+	// Grants are temporary; they apply only where no configured rule does.
+	Grants    []*Rule
 	Protected []*Rule
 	Sensitive *SensitiveMatcher
 	Fold      bool
@@ -80,7 +93,11 @@ func (d *Decision) GoverningRule() map[string]any {
 	if d.Rule.Protected {
 		return map[string]any{"path": "(ai-filesystem-access protected location)", "access": "deny"}
 	}
-	return map[string]any{"path": d.Rule.Path, "access": string(d.Rule.Access)}
+	m := map[string]any{"path": d.Rule.Path, "access": string(d.Rule.Access)}
+	if g := d.Rule.Grant; g != nil {
+		m["temporary"], m["expires"], m["single_use"] = true, g.Expires.Format(time.RFC3339), g.Once
+	}
+	return m
 }
 
 func deny(code, f string, a ...any) Decision {
@@ -122,7 +139,7 @@ func (e *Engine) Snapshot(clientID string) *Snapshot {
 		if err != nil {
 			continue // validated at load; unreachable in practice
 		}
-		r, err := resolveRulePath(exp)
+		r, err := resolveRule(exp, dr.Exact)
 		if err != nil {
 			if dr.Access == config.AccessDeny {
 				// A deny rule that cannot be resolved must still deny by name.
@@ -133,17 +150,73 @@ func (e *Engine) Snapshot(clientID string) *Snapshot {
 		}
 		r.Index, r.Path, r.Access, r.Config = i, dr.Path, dr.Access, dr
 		r.Ops = ProfileOperations(dr.Access, dr.Operations)
+		if dr.Access != config.AccessDeny {
+			r.restrictExact()
+		}
 		s.Rules = append(s.Rules, r)
+	}
+	if e.grants != nil {
+		for _, g := range e.grants.Active(clientID) {
+			if r := grantRule(g); r != nil {
+				s.Grants = append(s.Grants, r)
+			}
+		}
 	}
 	return s
 }
 
-func resolveRulePath(p string) (*Rule, error) {
-	res, err := pathsec.Resolve(p, pathsec.Options{})
+func resolveRulePath(p string) (*Rule, error) { return resolveRule(p, false) }
+
+// resolveRule resolves a rule's path. The final component of an exact rule is
+// not followed, so replacing the file with a symlink cannot redirect the rule.
+func resolveRule(p string, exact bool) (*Rule, error) {
+	res, err := pathsec.Resolve(p, pathsec.Options{NoFollowFinal: exact})
 	if err != nil {
 		return nil, err
 	}
-	return &Rule{Path: p, Real: res.Path(), Comps: res.Comps}, nil
+	return &Rule{Path: p, Real: res.Path(), Comps: res.Comps, Exact: exact}, nil
+}
+
+// restrictExact marks rules on existing files as exact and stops an exact
+// rule on a directory from exposing what the directory contains.
+func (r *Rule) restrictExact() {
+	info := r.Comps[len(r.Comps)-1].Info
+	if info == nil {
+		return
+	}
+	if !info.IsDir() {
+		r.Exact = true
+	} else if r.Exact {
+		r.Ops = slices.DeleteFunc(slices.Clone(r.Ops), func(o Operation) bool { return o == OpList || o == OpSearch })
+	}
+}
+
+// grantRule resolves a temporary grant, or returns nil when the approved path
+// is no longer the object the user saw: any symlink on the way, or a
+// directory grant whose path is not a directory any more.
+func grantRule(g approval.Grant) *Rule {
+	res, err := pathsec.Resolve(g.Path, pathsec.Options{NoFollowFinal: g.Exact})
+	if err != nil || len(res.Hops) > 0 || res.Path() != g.Path {
+		return nil
+	}
+	if !g.Exact && (!res.Exists() || !res.Info().IsDir()) {
+		return nil
+	}
+	return newGrantRule(g, res)
+}
+
+func newGrantRule(g approval.Grant, res *pathsec.Resolved) *Rule {
+	acc := config.Access(g.Access)
+	if acc != config.AccessReadOnly && acc != config.AccessReadWriteNoDelete && acc != config.AccessReadWrite {
+		return nil
+	}
+	r := &Rule{Index: -1, Path: g.Path, Real: g.Path, Comps: res.Comps, Access: acc, Exact: g.Exact, Grant: &g,
+		Config: &config.DirRule{Path: g.Path, Access: acc, Exact: g.Exact}, Ops: ProfileOperations(acc, nil)}
+	if g.Once {
+		r.Ops = slices.DeleteFunc(r.Ops, func(o Operation) bool { return !slices.Contains(g.Operations, string(o)) })
+	}
+	r.restrictExact()
+	return r
 }
 
 func lexicalRule(p string) *Rule {
@@ -178,7 +251,19 @@ func (s *Snapshot) match(r *Rule, comps []pathsec.Component) (int, bool) {
 	// deny is safe); allow rules compare exactly. Existing components are
 	// always compared by file identity.
 	fold := s.Fold && (r.Access == config.AccessDeny || r.Protected)
+	if r.Exact && len(r.Comps) != len(comps) {
+		return 0, false
+	}
 	return pathsec.Contains(r.Comps, comps, fold)
+}
+
+// scopeDepth is the depth of the directory that operations under r are
+// confined to: the rule's directory, or the parent of an exact path.
+func scopeDepth(r *Rule, depth int) int {
+	if r.Exact && depth > 0 {
+		return depth - 1
+	}
+	return depth
 }
 
 // Decide authorizes op on the resolved target.
@@ -192,7 +277,7 @@ func (s *Snapshot) Decide(op Operation, res *pathsec.Resolved) Decision {
 			return Decision{Code: CodeHardBoundary, Reason: "path is inside a ai-filesystem-access protected location (configuration, audit log or approvals) and can never be accessed through MCP", Rule: p}
 		}
 	}
-	d := s.governing(comps)
+	d := s.governing(op, comps)
 	if !d.Allowed {
 		return d
 	}
@@ -205,7 +290,7 @@ func (s *Snapshot) Decide(op Operation, res *pathsec.Resolved) Decision {
 			}
 		}
 		inScope := false
-		for _, r := range s.Rules {
+		for _, r := range append(slices.Clone(s.Rules), s.Grants...) {
 			if _, ok := s.match(r, hc); ok {
 				inScope = true
 				if r.Access == config.AccessDeny {
@@ -236,7 +321,8 @@ func (s *Snapshot) Decide(op Operation, res *pathsec.Resolved) Decision {
 }
 
 // governing finds the rule that governs comps (deny rules always win).
-func (s *Snapshot) governing(comps []pathsec.Component) Decision {
+// Temporary grants are considered only when no configured rule matches.
+func (s *Snapshot) governing(op Operation, comps []pathsec.Component) Decision {
 	var best *Rule
 	bestDepth := -1
 	var tied []*Rule
@@ -256,6 +342,9 @@ func (s *Snapshot) governing(comps []pathsec.Component) Decision {
 		}
 	}
 	if best == nil {
+		if d, ok := s.governingGrant(op, comps); ok {
+			return d
+		}
 		return deny(CodeNoRule, "no rule grants client %q access to this path (default: deny)", s.ClientID)
 	}
 	ops := slices.Clone(best.Ops)
@@ -271,9 +360,44 @@ func (s *Snapshot) governing(comps []pathsec.Component) Decision {
 		}
 		merged.Config = &mergedCfg
 		merged.Ops = ops
+		for _, t := range tied {
+			merged.Exact = merged.Exact || t.Exact
+		}
 		best = &merged
 	}
-	return Decision{Allowed: true, Rule: best, Depth: bestDepth, Ops: ops}
+	return Decision{Allowed: true, Rule: best, Depth: scopeDepth(best, bestDepth), Ops: ops}
+}
+
+// governingGrant picks the temporary grant for op. The user approved each
+// grant separately, so together they allow the union of their operations. A
+// timed grant is preferred, so that a single-use one is not spent needlessly.
+func (s *Snapshot) governingGrant(op Operation, comps []pathsec.Component) (Decision, bool) {
+	var best *Rule
+	bestDepth := 0
+	var ops []Operation
+	score := func(r *Rule) int {
+		switch {
+		case !slices.Contains(r.Ops, op):
+			return 0
+		case r.Grant.Once:
+			return 1
+		}
+		return 2
+	}
+	for _, r := range s.Grants {
+		depth, ok := s.match(r, comps)
+		if !ok {
+			continue
+		}
+		ops = append(ops, r.Ops...)
+		if best == nil || score(r) > score(best) {
+			best, bestDepth = r, depth
+		}
+	}
+	if best == nil {
+		return Decision{}, false
+	}
+	return Decision{Allowed: true, Rule: best, Depth: scopeDepth(best, bestDepth), Ops: ops}, true
 }
 
 // EffectiveOps returns every operation allowed on res.

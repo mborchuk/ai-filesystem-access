@@ -7,6 +7,7 @@
 - **Rule** — `{path, access, …}` granting or denying a directory tree.
 - **Profile** — the `access` value: a named set of operations.
 - **Operation** — one authorizable capability.
+- **Grant** — temporary access you approved on request (see *Ask mode*).
 
 ## Operations
 
@@ -66,7 +67,10 @@ For a request `(client, operation, path)`:
 5. Otherwise the **most specific** (deepest) matching allow rule governs.
    If two rules name the same directory through different spellings (e.g. a
    symlinked alias), only operations allowed by **both** are granted.
-6. No matching rule ⇒ `NO_MATCHING_RULE` (default deny).
+   A rule on a single file, or with `exact: true`, covers only that path.
+6. No matching rule ⇒ a temporary grant for the path decides, if there is one.
+   Otherwise `NO_MATCHING_RULE` (default deny), or `APPROVAL_REQUIRED` when the
+   client has `ask_for_access: true`.
 7. If the path traverses a symlink located inside any of the client's rule
    directories: with `security.symlinks: deny` ⇒ `SYMLINK_DENIED`; links under
    a deny rule are never followed.
@@ -126,12 +130,70 @@ retries the identical call with `approval_id`. The approval is single-use,
 expires after `approvals.ttl`, and only matches the same client, operation,
 paths and parameters.
 
+## Ask mode
+
+By default a path without a rule is denied. With ask mode the AI client can use
+other files too, but you approve each one first:
+
+```bash
+ai-filesystem-access clients ask claude-desktop on
+```
+
+Leave this running in a terminal to answer requests as they arrive:
+
+```bash
+ai-filesystem-access approvals watch
+```
+
+| Answer | Effect |
+|---|---|
+| `once` | This one operation, one time (within `approvals.ttl`) |
+| `temp` | For `approvals.grant_ttl` (default 1 hour) |
+| `always` | Adds a permanent rule to the configuration |
+| `deny` | Refuses; the same request is not shown again for `approvals.ttl` |
+| `skip` | Leaves the request open |
+
+`approvals approve <id>` does the same for one request: temporary by default, or
+`--once`, `--for 2h` (at most 24h) or `--always`. After approval the client
+repeats the same call.
+
+What a request covers:
+
+- **Exactly one path.** Listing or searching a folder asks for that folder and
+  everything in it; the prompt says so.
+- **The least access that works:** `read_only` for reading,
+  `read_write_no_delete` for writing, `read_write` for moving or deleting. Being
+  allowed to read a file does not allow changing it; that is asked separately.
+- Operations with their own approval trigger (e.g. `delete`, if configured)
+  still need that approval as well.
+
+What is never asked, only denied: anything under a `deny` rule, paths a
+configured rule already covers (the rule decides), sensitive files, symlinks
+the policy refuses, ai-filesystem-access's own files, a volume root, your home
+directory or a parent of it (`SCOPE_TOO_BROAD`), and moving or deleting a whole
+directory. Files that do not exist return `NOT_FOUND` without asking.
+
+See and take back temporary access:
+
+```bash
+ai-filesystem-access approvals grants
+```
+
+```bash
+ai-filesystem-access approvals revoke --all
+```
+
+Turning ask mode off does not end access that you already approved; revoke it.
+
 ## Permission requests
 
 `request_permission(path, access, reason)` records a request for
 `read_only`, `read_write_no_delete` or `read_write` (never `custom` or
 `full_access`). The user approves it with `ai-filesystem-access approvals approve <id>`,
-which adds or updates the rule (with a config backup). Disable per client with
+which adds or updates the rule (with a config backup), or with `--for 2h` for
+temporary access. For a single file the rule covers only that file. A `deny`
+rule for the path is never replaced, and a volume root, the home directory or a
+parent of it cannot be requested. Disable per client with
 `allow_permission_requests: false`.
 
 ## Inspection

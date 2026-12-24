@@ -30,6 +30,9 @@ import (
 const (
 	KindOperation  = "operation"
 	KindPermission = "permission"
+	// KindAccess is created by the server when a client with ask_for_access
+	// touches a path that no rule covers.
+	KindAccess = "access"
 )
 
 // Statuses.
@@ -51,11 +54,13 @@ type Request struct {
 	Triggers        []string          `json:"triggers,omitempty"`
 	Binding         string            `json:"binding,omitempty"`
 	RequestedAccess string            `json:"requested_access,omitempty"`
-	Reason          string            `json:"reason,omitempty"`
-	Status          string            `json:"status"`
-	Created         time.Time         `json:"created"`
-	Expires         time.Time         `json:"expires"`
-	Decided         *time.Time        `json:"decided,omitempty"`
+	// Exact is true when the request covers only the path itself, not a tree.
+	Exact   bool       `json:"exact,omitempty"`
+	Reason  string     `json:"reason,omitempty"`
+	Status  string     `json:"status"`
+	Created time.Time  `json:"created"`
+	Expires time.Time  `json:"expires"`
+	Decided *time.Time `json:"decided,omitempty"`
 }
 
 // Store persists requests as one JSON file each.
@@ -252,6 +257,18 @@ func (s *Store) Consume(id, client, binding string) error {
 		return err
 	}
 	return os.Rename(claimed, s.path(id))
+}
+
+// RecentlyDenied reports whether the user denied an identical request less
+// than one TTL ago, so a client cannot keep asking the same question.
+func (s *Store) RecentlyDenied(client, binding string) bool {
+	list, _ := s.List()
+	for _, r := range list {
+		if r.Status == StatusDenied && r.Client == client && r.Binding == binding && r.Decided != nil && s.now().Before(r.Decided.Add(s.ttl)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Purge deletes requests that expired more than 7 days ago.
