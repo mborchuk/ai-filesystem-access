@@ -114,6 +114,8 @@ func Binding(client, op string, paths []string, params map[string]string) string
 
 func (s *Store) path(id string) string { return filepath.Join(s.dir, id+".json") }
 
+func (s *Store) marker(id string) string { return filepath.Join(s.dir, id+".claim") }
+
 // Create stores a new pending request and returns it.
 func (s *Store) Create(r Request, maxPending int) (*Request, error) {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
@@ -244,19 +246,15 @@ func (s *Store) Consume(id, client, binding string) error {
 	if !s.now().Before(r.Expires) {
 		return ErrExpired
 	}
-	// Claim: the rename succeeds for exactly one consumer.
-	claimed := s.path(id) + ".claim"
-	if err := os.Rename(s.path(id), claimed); err != nil {
+	// The marker is never removed by use, so a caller that read the request
+	// before another one consumed it cannot claim it again.
+	if err := claimMarker(s.marker(id)); err != nil {
 		return ErrUsed
 	}
 	r.Status = StatusUsed
 	now := s.now().UTC()
 	r.Decided = &now
-	data, _ := json.MarshalIndent(r, "", "  ")
-	if err := os.WriteFile(claimed, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(claimed, s.path(id))
+	return s.write(r)
 }
 
 // RecentlyDenied reports whether the user denied an identical request less
@@ -277,7 +275,7 @@ func (s *Store) Purge() int {
 	n := 0
 	for _, r := range list {
 		if s.now().After(r.Expires.Add(7 * 24 * time.Hour)) {
-			if os.Remove(s.path(r.ID)) == nil {
+			if removeRecord(s.path(r.ID), s.marker(r.ID)) == nil {
 				n++
 			}
 		}

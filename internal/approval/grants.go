@@ -55,6 +55,8 @@ var ErrGrantNotFound = errors.New("grant not found (it may have expired, been us
 
 func (s *GrantStore) path(id string) string { return filepath.Join(s.dir, id+".json") }
 
+func (s *GrantStore) marker(id string) string { return filepath.Join(s.dir, id+".used") }
+
 // Create stores g, valid for ttl from now.
 func (s *GrantStore) Create(g Grant, ttl time.Duration) (*Grant, error) {
 	if ttl <= 0 {
@@ -98,6 +100,9 @@ func (s *GrantStore) Active(client string) []Grant {
 		if json.Unmarshal(data, &g) != nil || g.ID != strings.TrimSuffix(filepath.Base(f), ".json") || !grantIDPattern.MatchString(g.ID) {
 			continue
 		}
+		if g.Once && exists(s.marker(g.ID)) {
+			continue
+		}
 		if !s.now().Before(g.Expires) || (client != "" && g.Client != client) {
 			continue
 		}
@@ -112,20 +117,28 @@ func (s *GrantStore) Revoke(id string) error {
 	if !grantIDPattern.MatchString(id) {
 		return ErrGrantNotFound
 	}
+	// Delete the record even if the grant is claimed: Restore must not bring a
+	// revoked grant back.
+	used := exists(s.marker(id))
 	err := os.Remove(s.path(id))
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && used) {
 		return ErrGrantNotFound
 	}
 	return err
 }
 
-// Claim consumes a single-use grant. The rename succeeds for exactly one of
-// several concurrent requests.
+// Claim consumes a single-use grant. It succeeds for exactly one of several
+// concurrent requests.
 func (s *GrantStore) Claim(id string) error {
 	if !grantIDPattern.MatchString(id) {
 		return ErrGrantNotFound
 	}
-	if err := os.Rename(s.path(id), s.path(id)+".used"); err != nil {
+	if claimMarker(s.marker(id)) != nil {
+		return ErrGrantNotFound
+	}
+	// The grant may have been revoked or purged since the caller read it.
+	if _, err := os.Lstat(s.path(id)); err != nil {
+		_ = os.Remove(s.marker(id))
 		return ErrGrantNotFound
 	}
 	return nil
@@ -135,7 +148,7 @@ func (s *GrantStore) Claim(id string) error {
 // further approval, so nothing was read or changed under the grant.
 func (s *GrantStore) Restore(id string) {
 	if grantIDPattern.MatchString(id) {
-		_ = os.Rename(s.path(id)+".used", s.path(id))
+		_ = os.Remove(s.marker(id))
 	}
 }
 
@@ -145,11 +158,16 @@ func (s *GrantStore) Purge() int {
 	files, _ := filepath.Glob(filepath.Join(s.dir, "grt_*"))
 	n := 0
 	for _, f := range files {
-		if slices.ContainsFunc(keep, func(g Grant) bool { return filepath.Base(f) == g.ID+".json" }) {
+		id, _, _ := strings.Cut(filepath.Base(f), ".")
+		if slices.ContainsFunc(keep, func(g Grant) bool { return g.ID == id }) {
 			continue
 		}
-		if os.Remove(f) == nil {
-			n++
+		if strings.HasSuffix(f, ".json") {
+			if removeRecord(f, s.marker(id)) == nil {
+				n++
+			}
+		} else if !exists(s.path(id)) {
+			_ = os.Remove(f)
 		}
 	}
 	return n
