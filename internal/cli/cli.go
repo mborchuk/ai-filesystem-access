@@ -49,6 +49,7 @@ const usage = `ai-filesystem-access — policy-controlled filesystem access for 
 
 Usage:
   ai-filesystem-access serve --client <id> [--transport stdio|http] [--listen 127.0.0.1:8765]
+  ai-filesystem-access serve --client <id> [--read-folders <dir>...] [--write-folders <dir>...]   (without a config.yaml)
   ai-filesystem-access init [--force]
   ai-filesystem-access config validate|show|path|backups|restore <backup-file>|migrate
   ai-filesystem-access clients list|add <id>|remove <id>|enable <id>|disable <id>
@@ -193,8 +194,15 @@ func (a *App) serve(args []string) error {
 	client := fs.String("client", "", "client identity this server instance represents (required)")
 	transport := fs.String("transport", "stdio", "stdio or http")
 	listen := fs.String("listen", "127.0.0.1:8765", "loopback address for --transport http")
+	args, folders, err := splitFolders(args)
+	if err != nil {
+		return err
+	}
 	if _, err := parse(fs, args); err != nil {
 		return err
+	}
+	if folders != nil && *transport != "stdio" {
+		return errors.New(readFolders + " and " + writeFolders + " are only for the stdio transport")
 	}
 	loc, err := a.locations(*cfgPath)
 	if err != nil {
@@ -203,7 +211,16 @@ func (a *App) serve(args []string) error {
 	if loc.Legacy {
 		fmt.Fprintln(a.Err, "ai-filesystem-access:", legacyNote)
 	}
-	rt, err := mcpserver.NewRuntime(loc)
+	var fallback *config.Config
+	if folders != nil {
+		if fallback, err = config.FromFolders(*client, folders.read, folders.write, policy.OperationNames()); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(loc.ConfigFile); err == nil {
+			fmt.Fprintf(a.Err, "ai-filesystem-access: using %s; the folders given on the command line are ignored\n", loc.ConfigFile)
+		}
+	}
+	rt, err := mcpserver.NewRuntimeWithFallback(loc, fallback)
 	if err != nil {
 		return fmt.Errorf("cannot start: %w", err)
 	}

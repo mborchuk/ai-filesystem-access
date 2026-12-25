@@ -1,0 +1,163 @@
+{
+  "manifest_version": "0.3",
+  "name": "ai-filesystem-access",
+  "display_name": "AI Filesystem Access",
+  "version": "0.0.0",
+  "description": "Give your AI access to only the folders you choose. Private files stay blocked, and every action is logged.",
+  "long_description": "Choose which folders your AI may read and which it may also change. Everything else is denied.\n\n- **Folders you choose, nothing else.** Links that lead out of them are not followed.\n- **Private files stay blocked** even inside your folders: keys, credentials, `.env` files and browser data.\n- **No deleting.** In read and write folders the AI can create and change files, but not delete them.\n- **Everything is logged** on your computer. The extension makes no network connections and never runs programs.\n\nIf you already use the ai-filesystem-access command line tool, your `config.yaml` stays in charge and the folders chosen here are ignored. To let this extension in, add a client named `desktop-extension` to it.\n\nThe extension covers only its own tools: other extensions and an AI's own file or shell tools are not restricted by it.",
+  "author": {
+    "name": "Mykola Borchuk",
+    "url": "https://github.com/mborchuk"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mborchuk/ai-filesystem-access.git"
+  },
+  "homepage": "https://github.com/mborchuk/ai-filesystem-access",
+  "documentation": "https://github.com/mborchuk/ai-filesystem-access/blob/main/INSTALLATION.md",
+  "support": "https://github.com/mborchuk/ai-filesystem-access/issues",
+  "license": "MIT",
+  "keywords": [
+    "filesystem",
+    "files",
+    "security",
+    "permissions",
+    "audit"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/ai-filesystem-access",
+    "mcp_config": {
+      "command": "${__dirname}/server/ai-filesystem-access",
+      "args": [
+        "serve",
+        "--client",
+        "desktop-extension",
+        "--read-folders",
+        "${user_config.read_folders}",
+        "--write-folders",
+        "${user_config.write_folders}"
+      ],
+      "env": {},
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/ai-filesystem-access.exe"
+        },
+        "linux": {
+          "command": "/bin/sh",
+          "args": [
+            "${__dirname}/server/linux.sh",
+            "serve",
+            "--client",
+            "desktop-extension",
+            "--read-folders",
+            "${user_config.read_folders}",
+            "--write-folders",
+            "${user_config.write_folders}"
+          ]
+        }
+      }
+    }
+  },
+  "user_config": {
+    "read_folders": {
+      "type": "directory",
+      "title": "Read-only folders",
+      "description": "The AI can list, search and read files in these folders, but not change them.",
+      "multiple": true,
+      "required": false
+    },
+    "write_folders": {
+      "type": "directory",
+      "title": "Read and write folders",
+      "description": "The AI can also create and change files in these folders. It cannot delete them.",
+      "multiple": true,
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ]
+  },
+  "tools": [
+    {
+      "name": "check_access",
+      "description": "Dry-run authorization: report whether an operation on a path would be allowed, which rule governs it, and why it would be denied."
+    },
+    {
+      "name": "copy_file",
+      "description": "Copy a regular file."
+    },
+    {
+      "name": "create_directory",
+      "description": "Create a directory."
+    },
+    {
+      "name": "create_file",
+      "description": "Create a new file with the given content."
+    },
+    {
+      "name": "delete_file",
+      "description": "Delete a file, symlink (the link itself) or empty directory; with recursive=true, a directory tree."
+    },
+    {
+      "name": "edit_file",
+      "description": "Apply exact text replacements to a UTF-8 file atomically."
+    },
+    {
+      "name": "get_audit_summary",
+      "description": "Summarize this client's own recent audit events (counts by operation and decision, recent denials)."
+    },
+    {
+      "name": "get_file_hash",
+      "description": "Compute the SHA-256 of a file."
+    },
+    {
+      "name": "get_file_info",
+      "description": "Return metadata for a file or directory: type, size, mode, modification time, hard-link count, symlink target, and the operations this client may perform on it."
+    },
+    {
+      "name": "get_permissions",
+      "description": "Describe this client's own effective permissions: configured directories, profiles, allowed operations, approval requirements, symlink/hard-link policy, sensitive patterns and limits."
+    },
+    {
+      "name": "list_directory",
+      "description": "List the entries of a directory."
+    },
+    {
+      "name": "move_file",
+      "description": "Move a file or directory to a new path."
+    },
+    {
+      "name": "read_file",
+      "description": "Read a regular file."
+    },
+    {
+      "name": "read_multiple_files",
+      "description": "Read several files in one call; each path is authorized independently and failures are reported per file."
+    },
+    {
+      "name": "rename_file",
+      "description": "Rename a file or directory within its current directory."
+    },
+    {
+      "name": "request_permission",
+      "description": "Ask the user for additional access to a directory or a single file."
+    },
+    {
+      "name": "search_content",
+      "description": "Search text file contents for a literal string or RE2 regular expression."
+    },
+    {
+      "name": "search_files",
+      "description": "Recursively find files whose name matches a glob."
+    },
+    {
+      "name": "write_file",
+      "description": "Create a file or atomically replace an existing file's entire content."
+    }
+  ]
+}

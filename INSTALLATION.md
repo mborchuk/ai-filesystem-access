@@ -1,5 +1,26 @@
 # Installation
 
+## One-click install for Claude Desktop (0.4.0 and newer)
+
+1. Download `ai-filesystem-access_<version>.mcpb` from the
+   [latest release](https://github.com/mborchuk/ai-filesystem-access/releases/latest).
+   One file works on macOS, Windows and Linux.
+2. Open it, or drag it onto **Settings → Extensions** in Claude Desktop.
+3. Choose the folders: **Read-only folders** the AI may only look at, and **Read
+   and write folders** where it may also create and change files. It cannot delete
+   files in either, and everything outside them is denied.
+
+There is no configuration file and no command line tool with this install, so it
+has no approvals, ask mode or separate rules per client. For those, use the
+steps below instead.
+
+**If a `config.yaml` exists**, it is the policy and the folders chosen in the app
+are ignored. The extension is the client `desktop-extension`; add it with
+`ai-filesystem-access clients add desktop-extension` and grant it folders.
+
+The binaries are not signed by Apple or Microsoft, so the system may ask you to
+confirm the first start.
+
 ## 1. Install the binary
 
 Pick one. The result is the same single `ai-filesystem-access` binary with no

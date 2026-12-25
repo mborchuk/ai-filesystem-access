@@ -31,6 +31,8 @@ internal/testenv/       synthetic temp-dir environments for tests
 tests/integration/      permissions, MCP protocol, HTTP, real-binary e2e, schema snapshot
 tests/security/         adversarial tests
 config/examples/        validated example configurations
+packaging/              MCP bundle manifest and MCP Registry entry
+scripts/                release packaging
 docs/adr/               architecture decision records
 ```
 
@@ -75,4 +77,10 @@ Inspector works too:
    every archive with `scripts/package.sh`, creates build-provenance
    attestations and attaches the archives and `SHA256SUMS` to the release. To
    rebuild an existing release's binaries, run the workflow by hand
-   (`gh workflow run release.yml -f tag=vX.Y.Z`).
+   (`gh workflow run release.yml -f tag=vX.Y.Z`). It also builds the one-click
+   bundle (`.mcpb`) from `packaging/mcpb/` and `server.json` from
+   `packaging/registry/`. Do not rebuild a release that is already in the MCP
+   Registry: its entry contains the bundle's checksum.
+4. Install the `.mcpb` in Claude Desktop and read a file with it. Then list the
+   release in the MCP Registry: `gh workflow run publish-registry.yml -f
+   tag=vX.Y.Z`. A listed version cannot be replaced.

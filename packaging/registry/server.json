@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mborchuk/ai-filesystem-access",
+  "title": "AI Filesystem Access",
+  "description": "Give AI only the folders you choose: default deny, private files blocked, every action logged.",
+  "repository": {
+    "url": "https://github.com/mborchuk/ai-filesystem-access",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/mborchuk/ai-filesystem-access",
+  "version": "0.0.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/mborchuk/ai-filesystem-access/releases/download/v0.0.0/ai-filesystem-access_0.0.0.mcpb",
+      "version": "0.0.0",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
