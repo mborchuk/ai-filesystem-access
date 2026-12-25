@@ -34,17 +34,16 @@ open it, and choose your folders. Details:
 
 **Everything else**, including approvals and ask mode:
 
-Download a prebuilt binary for macOS, Linux or Windows from the
-[latest release](https://github.com/mborchuk/ai-filesystem-access/releases/latest)
-— step-by-step commands with checksum checks are in
-[INSTALLATION.md](INSTALLATION.md#option-a--prebuilt-binary-recommended-no-go-needed).
-For example, on Apple Silicon:
+On macOS and Linux, with [Homebrew](https://brew.sh):
 
 ```bash
-curl -fsSLO https://github.com/mborchuk/ai-filesystem-access/releases/download/v0.4.0/ai-filesystem-access_0.4.0_darwin_arm64.tar.gz
-tar -xzf ai-filesystem-access_0.4.0_darwin_arm64.tar.gz
-sudo install -m 0755 ai-filesystem-access_0.4.0_darwin_arm64/ai-filesystem-access /usr/local/bin/
+brew install mborchuk/tap/ai-filesystem-access
 ```
+
+Or download a prebuilt binary for macOS, Linux or Windows from the
+[latest release](https://github.com/mborchuk/ai-filesystem-access/releases/latest);
+[INSTALLATION.md](INSTALLATION.md#option-a--prebuilt-binary-recommended-no-go-needed)
+has the commands with checksum checks.
 
 Or install with Go 1.27.5+ (puts `ai-filesystem-access` in `$(go env GOPATH)/bin`):
 
@@ -301,6 +300,6 @@ not as public issues.
 
 ## Status
 
-Version 0.4.0. The test suite runs in CI on Linux, macOS and
+Version 0.4.1. The test suite runs in CI on Linux, macOS and
 Windows. Not yet recommended as the sole control for production use; see
 SECURITY.md and CHANGELOG.md.
