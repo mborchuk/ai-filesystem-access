@@ -13,6 +13,11 @@ Context Protocol (MCP). One filesystem engine, one authorization model, many
 AI clients — Claude Desktop, Claude Code, Kiro IDE/CLI, Codex and any other
 MCP client.
 
+![An AI assistant asks to read an invoice. The server refuses until the user answers "once" in a terminal, then the assistant reads the file and gives the total.](docs/demo/demo.gif)
+
+*Ask mode: the assistant needs a file that no rule covers, and you decide. It is off
+by default; turn it on per client with `ai-filesystem-access clients ask <id> on`.*
+
 It is **not** a thin wrapper around filesystem calls. Every request goes
 through a central, default-deny authorization engine with per-client,
 per-directory, per-operation rules, physical path resolution (no string-prefix
