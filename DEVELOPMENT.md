@@ -32,6 +32,7 @@ tests/integration/      permissions, MCP protocol, HTTP, real-binary e2e, schema
 tests/security/         adversarial tests
 config/examples/        validated example configurations
 packaging/              MCP bundle manifest and MCP Registry entry
+docs/demo/              README demo; remake it with make.py when the prompts change
 scripts/                release packaging
 docs/adr/               architecture decision records
 ```
