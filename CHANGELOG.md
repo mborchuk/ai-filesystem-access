@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `setup` stores the link on your `PATH`, such as `/opt/homebrew/bin/ai-filesystem-access`,
+  instead of the versioned directory it points to, so upgrading with a package
+  manager does not break the AI client's configuration.
+
 ## 0.4.0 — 2026-12-25
 
 - **One-click install** for Claude Desktop: releases include one `.mcpb` bundle for
