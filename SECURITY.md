@@ -169,6 +169,11 @@ client** that can only interact through MCP.
   writable by group/others or not owned by the current user.
 - CLI changes are validated, backed up and written atomically. Privilege-
   increasing CLI commands require interactive confirmation.
+- Without a configuration file, `serve` can take its folders from the command line
+  (`--read-folders`, `--write-folders`); the one-click bundle works this way. The
+  app that starts the server is trusted to pass what the user chose, as it is for
+  `--client`. A configuration file always wins, and one that disappears while the
+  server runs denies everything instead of bringing the folders back.
 
 ### Transport security
 - stdio is the default and is not network-reachable.
@@ -185,11 +190,6 @@ client** that can only interact through MCP.
   contents, tokens or secrets; free-text fields are sanitized and truncated.
 - Files are created `0600` inside a hard boundary; rotation and retention are
   configurable.
-- Without a configuration file, `serve` can take its folders from the command line
-  (`--read-folders`, `--write-folders`); the one-click bundle works this way. The
-  app that starts the server is trusted to pass what the user chose, as it is for
-  `--client`. A configuration file always wins, and one that disappears while the
-  server runs denies everything instead of bringing the folders back.
 
 ## Known limitations (read these)
 
