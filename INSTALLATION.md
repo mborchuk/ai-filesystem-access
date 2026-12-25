@@ -26,6 +26,18 @@ confirm the first start.
 Pick one. The result is the same single `ai-filesystem-access` binary with no
 runtime dependencies.
 
+### Homebrew (macOS and Linux)
+
+```bash
+brew install mborchuk/tap/ai-filesystem-access
+```
+
+It installs the prebuilt binary described in option A and checks its SHA-256.
+Upgrade with `brew upgrade ai-filesystem-access`, then restart your AI clients. If
+you installed the binary by hand before, remove that copy
+(`sudo rm /usr/local/bin/ai-filesystem-access`) and run `ai-filesystem-access setup`
+for your client again, so it starts the Homebrew one.
+
 ### Option A — prebuilt binary (recommended, no Go needed)
 
 Every [release](https://github.com/mborchuk/ai-filesystem-access/releases) has
@@ -42,7 +54,7 @@ attestation for each archive.
 **macOS and Linux:**
 
 ```bash
-VERSION=0.4.0
+VERSION=0.4.1
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')                     # darwin or linux
 ARCH=$(uname -m); case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64|arm64) ARCH=arm64 ;; esac
 NAME=ai-filesystem-access_${VERSION}_${OS}_${ARCH}
@@ -59,7 +71,7 @@ ai-filesystem-access version
 **Windows (PowerShell):**
 
 ```powershell
-$Version = "0.4.0"
+$Version = "0.4.1"
 $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
 $Name = "ai-filesystem-access_${Version}_windows_${Arch}"
 $Base = "https://github.com/mborchuk/ai-filesystem-access/releases/download/v$Version"

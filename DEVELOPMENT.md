@@ -85,3 +85,5 @@ Inspector works too:
 4. Install the `.mcpb` in Claude Desktop and read a file with it. Then list the
    release in the MCP Registry: `gh workflow run publish-registry.yml -f
    tag=vX.Y.Z`. A listed version cannot be replaced.
+5. Update the Homebrew tap: run `./update.sh X.Y.Z` in `mborchuk/homebrew-tap` and
+   open a pull request there.

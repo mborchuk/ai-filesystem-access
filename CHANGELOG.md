@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 — 2026-12-25
 
+- **Homebrew:** `brew install mborchuk/tap/ai-filesystem-access` on macOS and Linux.
 - `setup` stores the link on your `PATH`, such as `/opt/homebrew/bin/ai-filesystem-access`,
   instead of the versioned directory it points to, so upgrading with a package
   manager does not break the AI client's configuration.
