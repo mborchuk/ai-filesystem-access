@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -587,6 +588,23 @@ func (a *App) auditCmd(args []string) error {
 	return tw.Flush()
 }
 
+// stablePath returns the path of this program to store in a client's
+// configuration. If the command on PATH is a link to it, that is the link:
+// package managers such as Homebrew keep each version in its own directory,
+// remove it on upgrade, and only keep the link in place.
+func stablePath(exe string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		return "", err
+	}
+	if link, err := exec.LookPath(filepath.Base(resolved)); err == nil && filepath.IsAbs(link) {
+		if target, err := filepath.EvalSymlinks(link); err == nil && target == resolved {
+			return link, nil
+		}
+	}
+	return resolved, nil
+}
+
 func (a *App) setupCmd(args []string) error {
 	fs, cfgPath := a.flags("setup")
 	name := fs.String("name", "files", "MCP server name in the client configuration")
@@ -613,7 +631,7 @@ func (a *App) setupCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if bin, err = filepath.EvalSymlinks(bin); err != nil {
+	if bin, err = stablePath(bin); err != nil {
 		return err
 	}
 	loc, err := a.locations(*cfgPath)
