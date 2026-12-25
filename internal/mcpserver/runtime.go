@@ -37,7 +37,14 @@ func GrantsDir(l config.Locations) string { return filepath.Join(l.StateDir, "gr
 // NewRuntime loads configuration and wires the engine. The configuration
 // directory and state directory are registered as hard boundaries.
 func NewRuntime(loc config.Locations) (*Runtime, error) {
+	return NewRuntimeWithFallback(loc, nil)
+}
+
+// NewRuntimeWithFallback is NewRuntime with a policy to use while there is no
+// configuration file (nil: a missing file is an error).
+func NewRuntimeWithFallback(loc config.Locations, fallback *config.Config) (*Runtime, error) {
 	loader := config.NewLoader(loc.ConfigFile, policy.OperationNames())
+	loader.UseFallback(fallback)
 	cfg, err := loader.Get()
 	if err != nil {
 		return nil, err

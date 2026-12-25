@@ -63,7 +63,10 @@ jobs:
           subject-path: |
             src/dist/*.tar.gz
             src/dist/*.zip
+            src/dist/*.mcpb
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" src/dist/*.tar.gz src/dist/*.zip src/dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          shopt -s nullglob # releases before 0.4.0 have no bundle
+          gh release upload "$TAG" src/dist/*.tar.gz src/dist/*.zip src/dist/*.mcpb src/dist/server*.json src/dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"

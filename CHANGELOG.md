@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **One-click install** for Claude Desktop: releases include one `.mcpb` bundle for
+  macOS, Windows and Linux. You choose read-only and read-and-write folders in
+  the app; no configuration file is needed.
+- `serve --read-folders <dir>... --write-folders <dir>...` starts without a
+  `config.yaml` and allows only those folders. A `config.yaml` always wins over
+  them, and deleting it while the server runs still denies everything.
+- Releases include `server.json`, the entry for the official MCP Registry. The
+  `publish-registry` workflow, started by hand, submits it.
+
 ## 0.3.0 — 2026-12-24
 
 - Security: an approval can no longer be used more than once. Several identical

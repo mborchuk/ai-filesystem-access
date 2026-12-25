@@ -44,3 +44,20 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: build the release archives and the MCP bundle
+        run: scripts/package.sh v0.0.1
+      - name: start the bundled Linux server
+        run: |
+          d="$(mktemp -d)"
+          unzip -q dist/ai-filesystem-access_0.0.1.mcpb -d "$d"
+          test "$(jq -r .version "$d/manifest.json")" = 0.0.1
+          test "$(/bin/sh "$d/server/linux.sh" version)" = "ai-filesystem-access 0.0.1"

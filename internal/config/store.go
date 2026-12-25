@@ -233,12 +233,14 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 type Loader struct {
 	path     string
 	knownOps []string
+	fallback *Config
 
 	mu      sync.Mutex
 	cfg     *Config
 	err     error
 	modTime time.Time
 	size    int64
+	seen    bool // the file existed at some point
 	checked time.Time
 }
 
@@ -246,6 +248,12 @@ type Loader struct {
 func NewLoader(path string, knownOps []string) *Loader {
 	return &Loader{path: path, knownOps: knownOps}
 }
+
+// UseFallback makes cfg the policy for as long as no configuration file has
+// existed since the loader was created. A file always wins, and one that
+// disappears later still fails closed, so cfg can never replace a policy the
+// user wrote. Call it before the first Get.
+func (l *Loader) UseFallback(cfg *Config) { l.fallback = cfg }
 
 // NewStaticLoader returns a loader that always yields cfg (tests, dry runs).
 func NewStaticLoader(cfg *Config) *Loader {
@@ -259,6 +267,13 @@ func (l *Loader) Get() (*Config, error) {
 	if l.path == "" {
 		return l.cfg, l.err
 	}
+	if l.fallback != nil && !l.seen {
+		// Lstat: a dangling link is a broken configuration, not a missing one.
+		if _, err := os.Lstat(l.path); errors.Is(err, fs.ErrNotExist) {
+			return l.fallback, nil
+		}
+	}
+	l.seen = true
 	fi, err := os.Stat(l.path)
 	if err != nil {
 		l.cfg, l.err = nil, fmt.Errorf("configuration unavailable: %w", err)

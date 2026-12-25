@@ -1,0 +1,48 @@
+name: publish-registry
+
+# Lists a published release in the official MCP Registry
+# (https://registry.modelcontextprotocol.io). Started by hand only: a version
+# in the registry cannot be replaced afterwards.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to list, e.g. v0.4.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # proves to the registry which repository this is
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      PUBLISHER_VERSION: v1.8.42
+      PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+    steps:
+      - name: Validate tag
+        run: |
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "invalid tag: $TAG" >&2; exit 1 ;; esac
+      - name: Download the release's registry entry and bundle
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern server.json --pattern '*.mcpb'
+      - name: Check that the entry describes this release
+        run: |
+          bundle="ai-filesystem-access_${TAG#v}.mcpb"
+          gh attestation verify "$bundle" --repo "$GITHUB_REPOSITORY"
+          jq -e --arg v "${TAG#v}" --arg sha "$(sha256sum "$bundle" | cut -d' ' -f1)" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$bundle" \
+            '.version == $v and .packages[0].version == $v and .packages[0].fileSha256 == $sha and .packages[0].identifier == $url' server.json
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSLo publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+      - name: Publish
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

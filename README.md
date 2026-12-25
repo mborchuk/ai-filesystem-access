@@ -21,6 +21,13 @@ audit log. It never executes code.
 
 ## Quick start
 
+**Claude Desktop, one click** (0.4.0 and newer): download the `.mcpb` file from the
+[latest release](https://github.com/mborchuk/ai-filesystem-access/releases/latest),
+open it, and choose your folders. Details:
+[INSTALLATION.md](INSTALLATION.md#one-click-install-for-claude-desktop-040-and-newer).
+
+**Everything else**, including approvals and ask mode:
+
 Download a prebuilt binary for macOS, Linux or Windows from the
 [latest release](https://github.com/mborchuk/ai-filesystem-access/releases/latest)
 — step-by-step commands with checksum checks are in

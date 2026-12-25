@@ -23,8 +23,8 @@ its approval adds a permanent rule and the client has to know to call it.
   wrote. Several grants on one path add up, because each was approved.
 - A grant is ignored when its path no longer resolves to itself (a component
   became a symlink), and a file grant never becomes a tree grant.
-- Single-use grants are claimed by an atomic rename before anything is read or
-  written, and given back only if the call stops to ask for another approval.
+- Single-use grants are claimed by exclusively creating a marker file before
+  anything is read or written, and given back only if the call stops to ask for another approval.
 - Only the CLI, on an interactive terminal, creates grants (ADR-0004 stands).
 
 ## Consequences
