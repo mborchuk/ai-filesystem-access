@@ -35,9 +35,9 @@ Download a prebuilt binary for macOS, Linux or Windows from the
 For example, on Apple Silicon:
 
 ```bash
-curl -fsSLO https://github.com/mborchuk/ai-filesystem-access/releases/download/v0.3.0/ai-filesystem-access_0.3.0_darwin_arm64.tar.gz
-tar -xzf ai-filesystem-access_0.3.0_darwin_arm64.tar.gz
-sudo install -m 0755 ai-filesystem-access_0.3.0_darwin_arm64/ai-filesystem-access /usr/local/bin/
+curl -fsSLO https://github.com/mborchuk/ai-filesystem-access/releases/download/v0.4.0/ai-filesystem-access_0.4.0_darwin_arm64.tar.gz
+tar -xzf ai-filesystem-access_0.4.0_darwin_arm64.tar.gz
+sudo install -m 0755 ai-filesystem-access_0.4.0_darwin_arm64/ai-filesystem-access /usr/local/bin/
 ```
 
 Or install with Go 1.27.5+ (puts `ai-filesystem-access` in `$(go env GOPATH)/bin`):
@@ -295,6 +295,6 @@ not as public issues.
 
 ## Status
 
-Version 0.3.0. The test suite runs in CI on Linux, macOS and
+Version 0.4.0. The test suite runs in CI on Linux, macOS and
 Windows. Not yet recommended as the sole control for production use; see
 SECURITY.md and CHANGELOG.md.

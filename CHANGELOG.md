@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-25
 
 - **One-click install** for Claude Desktop: releases include one `.mcpb` bundle for
   macOS, Windows and Linux. You choose read-only and read-and-write folders in
