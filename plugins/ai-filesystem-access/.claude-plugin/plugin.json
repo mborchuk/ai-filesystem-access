@@ -1,7 +1,7 @@
 {
   "name": "ai-filesystem-access",
   "displayName": "AI Filesystem Access",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Give Claude file tools that reach only the folders you choose. Secret files stay blocked, you can approve one file at a time, and every request is logged.",
   "author": {
     "name": "Mykola Borchuk",
@@ -12,5 +12,6 @@
   "license": "MIT",
   "keywords": ["filesystem", "files", "security", "permissions", "audit"],
   "documentationUrl": "https://github.com/mborchuk/ai-filesystem-access/blob/main/plugins/ai-filesystem-access/README.md",
+  "privacyPolicyUrl": "https://github.com/mborchuk/ai-filesystem-access/blob/main/PRIVACY.md",
   "supportUrl": "https://github.com/mborchuk/ai-filesystem-access/issues"
 }

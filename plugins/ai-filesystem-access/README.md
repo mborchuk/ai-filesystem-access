@@ -47,6 +47,18 @@ ai-filesystem-access clients ask claude-plugin on
 ai-filesystem-access approvals watch
 ```
 
+## Try it
+
+With `~/Work` allowed as above, and ask mode on for the third one:
+
+| Ask Claude | What happens |
+|---|---|
+| "Read `~/Work/notes.md` and summarize it." | Claude reads the file, because its folder is allowed. |
+| "Read `~/Work/.env`." | Refused, even in an allowed folder. Claude says so and does not try another way. |
+| "Read `~/Documents/plan.md`." | Claude shows you a command. You approve or deny this file in your terminal, then Claude continues. |
+
+Use files that you have in those places.
+
 ## What it runs
 
 - One local program, `ai-filesystem-access serve --client claude-plugin`. It makes no
@@ -72,4 +84,5 @@ If you added the server to Claude Code yourself before, remove that entry
 
 More: [threat model and known limitations](https://github.com/mborchuk/ai-filesystem-access/blob/main/SECURITY.md) ·
 [permissions](https://github.com/mborchuk/ai-filesystem-access/blob/main/PERMISSIONS.md) ·
+[privacy](https://github.com/mborchuk/ai-filesystem-access/blob/main/PRIVACY.md) ·
 [report a problem](https://github.com/mborchuk/ai-filesystem-access/issues)
