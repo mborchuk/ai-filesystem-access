@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Claude plugin** for Claude Code, and for Cowork on your own computer: starts the
+  installed `ai-filesystem-access` as the client `claude-plugin`, with a skill that
+  explains refusals, approvals and setup. Install it from this repository with
+  `claude plugin marketplace add mborchuk/ai-filesystem-access`.
+
 ## 0.4.1 — 2026-12-25
 
 - **Homebrew:** `brew install mborchuk/tap/ai-filesystem-access` on macOS and Linux.
