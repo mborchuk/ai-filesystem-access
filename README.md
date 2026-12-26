@@ -128,6 +128,19 @@ claude mcp get files                      # check it's registered
 Use `--scope project` to write a `.mcp.json` into the current project instead.
 Remove with `claude mcp remove files --scope user`.
 
+Or install the [plugin](plugins/ai-filesystem-access/README.md), which adds the server
+and a skill that explains refusals and approvals. It is a separate client,
+`claude-plugin`, and starts the `ai-filesystem-access` on your `PATH`:
+
+```bash
+ai-filesystem-access clients add claude-plugin
+ai-filesystem-access permissions grant --client claude-plugin --path ~/Work --access read_only
+claude plugin marketplace add mborchuk/ai-filesystem-access
+claude plugin install ai-filesystem-access@mborchuk
+```
+
+Use one of the two, not both, or Claude sees the tools twice.
+
 ### Kiro IDE
 
 ```bash

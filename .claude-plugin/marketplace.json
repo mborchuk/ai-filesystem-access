@@ -1,0 +1,14 @@
+{
+  "name": "mborchuk",
+  "description": "Plugins by Mykola Borchuk",
+  "owner": {
+    "name": "Mykola Borchuk",
+    "url": "https://github.com/mborchuk"
+  },
+  "plugins": [
+    {
+      "name": "ai-filesystem-access",
+      "source": "./plugins/ai-filesystem-access"
+    }
+  ]
+}
