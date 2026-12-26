@@ -13,7 +13,8 @@ configuration (redacted) and steps to reproduce. You can expect an
 acknowledgement within a week; fixes are released as soon as practical and
 credited in the advisory unless you prefer otherwise.
 
-Supported versions: only the latest release (currently 0.2.x)
+Supported versions: only the
+[latest release](https://github.com/mborchuk/ai-filesystem-access/releases/latest)
 receives security fixes.
 
 ## Assets
