@@ -6,6 +6,7 @@
   installed `ai-filesystem-access` as the client `claude-plugin`, with a skill that
   explains refusals, approvals and setup. Install it from this repository with
   `claude plugin marketplace add mborchuk/ai-filesystem-access`.
+- **Privacy page:** PRIVACY.md says what is read and stored, and how to delete it.
 
 ## 0.4.1 — 2026-12-25
 

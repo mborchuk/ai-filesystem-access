@@ -293,6 +293,7 @@ Reference: [MCP_TOOLS.md](MCP_TOOLS.md).
 | [PERMISSIONS.md](PERMISSIONS.md) | Profiles, operations, precedence, approvals |
 | [CONFIGURATION.md](CONFIGURATION.md) | Full configuration reference, backups |
 | [SECURITY.md](SECURITY.md) | Threat model, controls, **known limitations** |
+| [PRIVACY.md](PRIVACY.md) | What is read, stored and deleted |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components and request lifecycle |
 | [MCP_TOOLS.md](MCP_TOOLS.md) | Tools, schemas, error codes |
 | [DEVELOPMENT.md](DEVELOPMENT.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [CHANGELOG.md](CHANGELOG.md) | |
