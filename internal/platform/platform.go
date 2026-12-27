@@ -15,11 +15,15 @@ import (
 	"time"
 )
 
+// DefaultServerName is the name a client shows for this server.
+const DefaultServerName = "files"
+
 // Platform describes one AI client integration.
 type Platform struct {
 	ID         string
 	Name       string
 	ClientID   string // default ai-filesystem-access client identity
+	ServerName string // default server name in the client, if not DefaultServerName
 	Transport  string
 	ConfigFile func() (string, error) // JSON file we can merge into ("" if managed by vendor CLI)
 	ServersKey string                 // JSON key holding servers
@@ -67,11 +71,13 @@ func All() []*Platform {
 			},
 			Notes:   []string{"--scope global writes ~/.kiro/settings/mcp.json, which Kiro IDE also reads. Use --agent <name> to scope the server to one Kiro CLI agent instead.", "Do not start kiro-cli with --trust-all-tools for this server unless every allowed operation is acceptable without prompts."},
 			DocsURL: "https://kiro.dev/docs/cli/mcp/"},
-		{ID: "codex", Name: "OpenAI Codex CLI / IDE extension", ClientID: "codex", Transport: "stdio",
+		{ID: "codex", Name: "OpenAI Codex (ChatGPT desktop app, CLI, IDE extension)", ClientID: "codex", Transport: "stdio",
+			ServerName: "ai-filesystem", // ChatGPT has a built-in tool named "files"
 			Command: func(bin, server, client string) []string {
 				return []string{"codex", "mcp", "add", server, "--", bin, "serve", "--client", client}
 			},
-			Notes:   []string{"Writes [mcp_servers.<name>] to ~/.codex/config.toml, shared by the Codex CLI and IDE extension."},
+			Notes: []string{"Writes [mcp_servers.<name>] to ~/.codex/config.toml, shared by Codex in the ChatGPT desktop app, the Codex CLI and the IDE extension. Quit and reopen the ChatGPT app afterwards.",
+				"In the ChatGPT app, use it in a Codex chat; ordinary ChatGPT chats did not offer local servers when tested. Avoid the name \"files\": ChatGPT has its own tool with that name."},
 			DocsURL: "https://developers.openai.com/codex/mcp"},
 		{ID: "cursor", Name: "Cursor", ClientID: "cursor", Transport: "stdio", ServersKey: "mcpServers", TypeField: true,
 			ConfigFile: func() (string, error) { return filepath.Join(home(), ".cursor", "mcp.json"), nil },
@@ -103,6 +109,14 @@ func All() []*Platform {
 	}
 }
 
+// DefaultServer is the server name used when the user does not choose one.
+func (p *Platform) DefaultServer() string {
+	if p.ServerName != "" {
+		return p.ServerName
+	}
+	return DefaultServerName
+}
+
 // Get returns a platform by id.
 func Get(id string) (*Platform, error) {
 	for _, p := range All() {
@@ -110,7 +124,7 @@ func Get(id string) (*Platform, error) {
 			return p, nil
 		}
 	}
-	return nil, fmt.Errorf("unknown platform %q (known: %s; ChatGPT web connectors are not supported, see PLATFORMS.md)", id, strings.Join(IDs(), ", "))
+	return nil, fmt.Errorf("unknown platform %q (known: %s; for the ChatGPT desktop app use codex, see PLATFORMS.md)", id, strings.Join(IDs(), ", "))
 }
 
 // IDs lists the platform ids.

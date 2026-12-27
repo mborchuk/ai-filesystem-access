@@ -238,8 +238,8 @@ client** that can only interact through MCP.
 9. **Name-based sensitive matching** can over-block (e.g. Keynote `*.key`
    files) — add `sensitive.exceptions` — and can't recognize secrets in files
    with innocuous names.
-10. **No remote/multi-user deployment.** ChatGPT web connectors require a
-    public HTTPS endpoint; ai-filesystem-access deliberately does not offer one.
+10. **No remote/multi-user deployment.** ChatGPT in the browser needs a public
+    HTTPS endpoint or a tunnel; ai-filesystem-access deliberately offers neither.
 
 11. **`audit.required` proves a write, not storage.** It checks that the operating
     system accepted each record. It does not notice when another program running as

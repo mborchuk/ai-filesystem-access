@@ -183,23 +183,30 @@ reads. To give the CLI its own permissions, use `--scope workspace` or
 `--agent <name>` instead. For non-interactive runs, trust only this server's
 tools: `kiro-cli chat --no-interactive --trust-tools=@files "…"`.
 
-### OpenAI Codex (CLI and IDE extension)
+### OpenAI Codex (ChatGPT desktop app, CLI and IDE extension)
 
 ```bash
 ai-filesystem-access clients add codex
 ai-filesystem-access permissions grant --client codex --path ~/Work/project-a --access read_only
-codex mcp add files -- /usr/local/bin/ai-filesystem-access serve --client codex
-codex mcp get files                       # check it's registered
+codex mcp add ai-filesystem -- /usr/local/bin/ai-filesystem-access serve --client codex
+codex mcp get ai-filesystem               # check it's registered
 ```
 
-This writes the following to `~/.codex/config.toml`, which the CLI and the IDE
-extension share:
+This writes the following to `~/.codex/config.toml`, which Codex in the
+ChatGPT desktop app, the CLI and the IDE extension share:
 
 ```toml
-[mcp_servers.files]
+[mcp_servers.ai-filesystem]
 command = "/usr/local/bin/ai-filesystem-access"
 args = ["serve", "--client", "codex"]
 ```
+
+In the ChatGPT desktop app you can add it by hand instead, under **Plugins > MCPs**:
+type `STDIO`, the command above, and `serve`, `--client` and `codex` as three separate
+arguments. Quit and reopen the app, then start a chat under **Codex**.
+
+Don't name it `files`: ChatGPT has its own tool with that name and may use it instead.
+If you added it as `files` before, run `codex mcp remove files` and add it again.
 
 ### Cursor, VS Code, Windsurf and Gemini CLI
 
@@ -233,10 +240,12 @@ ai-filesystem-access serve --transport http --listen 127.0.0.1:8765
 Configure the client with URL `http://127.0.0.1:8765/` and the header
 `Authorization: Bearer <token>`. It only listens on the local machine.
 
-### ChatGPT (web/desktop connectors): not supported
+### ChatGPT: only through Codex in the desktop app
 
-ChatGPT connectors need a public HTTPS server with OAuth and cannot start a
-local server. ai-filesystem-access deliberately offers neither. Use Codex instead.
+Codex is part of the ChatGPT desktop app, and it works there: follow the Codex steps
+above. An ordinary ChatGPT chat in the same app did not offer the server when we tried.
+ChatGPT in the browser cannot start a local server, and ai-filesystem-access
+deliberately has no public endpoint. See [PLATFORMS.md](PLATFORMS.md).
 
 ### Notes for every client
 

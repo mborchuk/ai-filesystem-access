@@ -6,6 +6,11 @@
   lets a client change at most 20 files or folders. Each created, changed, moved or
   deleted entry counts; a request that needs more than is left is refused as a whole
   (`CHANGE_LIMIT_REACHED`), and reading still works. Older releases ignore such a grant.
+- `setup codex` suggests the server name `ai-filesystem` instead of `files`, because
+  ChatGPT has its own tool named `files`. Other platforms keep `files`, and existing
+  entries keep working.
+- Documentation: Codex in the ChatGPT desktop app works with the Codex setup; ordinary
+  ChatGPT chats do not offer the server.
 
 ## 0.5.0 — 2026-12-27
 
