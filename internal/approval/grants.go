@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -31,10 +32,17 @@ type Grant struct {
 	// Access is the approved profile, for display and for timed grants.
 	Access string `json:"access"`
 	// Operations restricts a single-use grant to the approved operation.
-	Operations []string  `json:"operations,omitempty"`
-	Once       bool      `json:"once,omitempty"`
-	Created    time.Time `json:"created"`
-	Expires    time.Time `json:"expires"`
+	Operations []string `json:"operations,omitempty"`
+	Once       bool     `json:"once,omitempty"`
+	// MaxChanges, if set, is how many entries may be created, changed, moved
+	// or deleted under the grant. Changed is how many have been counted.
+	MaxChanges int `json:"max_changes,omitempty"`
+	Changed    int `json:"-"`
+	// LimitedAccess replaces Access on disk when MaxChanges is set. Releases
+	// that do not know the limit see no access and ignore the grant.
+	LimitedAccess string    `json:"limited_access,omitempty"`
+	Created       time.Time `json:"created"`
+	Expires       time.Time `json:"expires"`
 }
 
 // GrantStore persists temporary grants as one JSON file each, inside the
@@ -72,7 +80,14 @@ func (s *GrantStore) Create(g Grant, ttl time.Duration) (*Grant, error) {
 	g.ID = "grt_" + hex.EncodeToString(b[:])
 	g.Created = s.now().UTC()
 	g.Expires = g.Created.Add(ttl)
-	data, err := json.MarshalIndent(g, "", "  ")
+	stored := g
+	if g.MaxChanges != 0 {
+		if g.MaxChanges < 0 || g.MaxChanges > MaxChangesLimit {
+			return nil, fmt.Errorf("the change limit must be between 1 and %d", MaxChangesLimit)
+		}
+		stored.Access, stored.LimitedAccess = "", g.Access
+	}
+	data, err := json.MarshalIndent(stored, "", "  ")
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +114,13 @@ func (s *GrantStore) Active(client string) []Grant {
 		var g Grant
 		if json.Unmarshal(data, &g) != nil || g.ID != strings.TrimSuffix(filepath.Base(f), ".json") || !grantIDPattern.MatchString(g.ID) {
 			continue
+		}
+		if (g.MaxChanges != 0) != (g.LimitedAccess != "") || g.MaxChanges < 0 {
+			continue
+		}
+		if g.MaxChanges > 0 {
+			g.Access, g.LimitedAccess = g.LimitedAccess, ""
+			g.Changed = s.changed(g.ID)
 		}
 		if g.Once && exists(s.marker(g.ID)) {
 			continue
@@ -164,6 +186,7 @@ func (s *GrantStore) Purge() int {
 		}
 		if strings.HasSuffix(f, ".json") {
 			if removeRecord(f, s.marker(id)) == nil {
+				_ = os.Remove(s.counter(id))
 				n++
 			}
 		} else if !exists(s.path(id)) {

@@ -282,6 +282,9 @@ Access that ends by itself, here after 30 minutes:
 ai-filesystem-access permissions grant --client kiro --path ~/Work/project-a --access read_only --for 30m
 ```
 
+With write access, add `--max-changes 20` to stop after 20 changed, created, moved or
+deleted files. After that, the client can only read there until you allow more.
+
 ### See what was used, and what was refused
 
 ```bash

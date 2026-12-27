@@ -22,6 +22,8 @@ const (
 	CodeOpNotPermitted = "OPERATION_NOT_PERMITTED"
 	CodeSymlinkDenied  = "SYMLINK_DENIED"
 	CodeSensitive      = "SENSITIVE_PATH"
+	// CodeChangeLimit is returned when temporary access has no changes left.
+	CodeChangeLimit = "CHANGE_LIMIT_REACHED"
 )
 
 // Engine produces per-request policy snapshots.
@@ -96,6 +98,9 @@ func (d *Decision) GoverningRule() map[string]any {
 	m := map[string]any{"path": d.Rule.Path, "access": string(d.Rule.Access)}
 	if g := d.Rule.Grant; g != nil {
 		m["temporary"], m["expires"], m["single_use"] = true, g.Expires.Format(time.RFC3339), g.Once
+		if left, limited := g.Left(); limited {
+			m["max_changes"], m["changes_left"] = g.MaxChanges, left
+		}
 	}
 	return m
 }
@@ -215,8 +220,29 @@ func newGrantRule(g approval.Grant, res *pathsec.Resolved) *Rule {
 	if g.Once {
 		r.Ops = slices.DeleteFunc(r.Ops, func(o Operation) bool { return !slices.Contains(g.Operations, string(o)) })
 	}
+	if r.spent() {
+		r.Ops = slices.DeleteFunc(r.Ops, func(o Operation) bool { return !slices.Contains(readOnly, o) })
+	}
 	r.restrictExact()
 	return r
+}
+
+// moreLeft reports whether a has more changes left than b; both have a limit.
+func moreLeft(a, b *Rule) bool {
+	x, xl := a.Grant.Left()
+	y, yl := b.Grant.Left()
+	return xl && yl && x > y
+}
+
+var readOnly = ProfileOperations(config.AccessReadOnly, nil)
+
+// spent reports whether r is temporary access that has no changes left.
+func (r *Rule) spent() bool {
+	if r.Grant == nil {
+		return false
+	}
+	left, limited := r.Grant.Left()
+	return limited && left == 0
 }
 
 func lexicalRule(p string) *Rule {
@@ -303,6 +329,9 @@ func (s *Snapshot) Decide(op Operation, res *pathsec.Resolved) Decision {
 		}
 	}
 	if !slices.Contains(d.Ops, op) {
+		if d.Rule.spent() && slices.Contains(ProfileOperations(d.Rule.Access, nil), op) {
+			return Decision{Code: CodeChangeLimit, Reason: fmt.Sprintf("the temporary access to %q allowed %d change(s) and they are used up; reading still works. Stop and tell the user what you changed and what is left to do; only the user can allow more, in a terminal", d.Rule.Path, d.Rule.Grant.MaxChanges), Rule: d.Rule, Depth: d.Depth, Ops: d.Ops}
+		}
 		return Decision{Code: CodeOpNotPermitted, Reason: fmt.Sprintf("operation %q is not permitted by rule %q (access: %s)", op, d.Rule.Path, d.Rule.Access), Rule: d.Rule, Depth: d.Depth, Ops: d.Ops}
 	}
 	if hh := s.Sensitive.MatchHits(names(comps)); len(hh) > 0 {
@@ -370,7 +399,8 @@ func (s *Snapshot) governing(op Operation, comps []pathsec.Component) Decision {
 
 // governingGrant picks the temporary grant for op. The user approved each
 // grant separately, so together they allow the union of their operations. A
-// timed grant is preferred, so that a single-use one is not spent needlessly.
+// grant without a limit is preferred, then one with a change limit, so that
+// limited and single-use grants are not spent needlessly.
 func (s *Snapshot) governingGrant(op Operation, comps []pathsec.Component) (Decision, bool) {
 	var best *Rule
 	bestDepth := 0
@@ -378,11 +408,16 @@ func (s *Snapshot) governingGrant(op Operation, comps []pathsec.Component) (Deci
 	score := func(r *Rule) int {
 		switch {
 		case !slices.Contains(r.Ops, op):
+			if r.spent() && slices.Contains(ProfileOperations(r.Access, nil), op) {
+				return 1 // explains the denial best
+			}
 			return 0
 		case r.Grant.Once:
-			return 1
+			return 2
+		case r.Grant.MaxChanges > 0:
+			return 3
 		}
-		return 2
+		return 4
 	}
 	for _, r := range s.Grants {
 		depth, ok := s.match(r, comps)
@@ -390,7 +425,7 @@ func (s *Snapshot) governingGrant(op Operation, comps []pathsec.Component) (Deci
 			continue
 		}
 		ops = append(ops, r.Ops...)
-		if best == nil || score(r) > score(best) {
+		if best == nil || score(r) > score(best) || (score(r) == score(best) && moreLeft(r, best)) {
 			best, bestDepth = r, depth
 		}
 	}

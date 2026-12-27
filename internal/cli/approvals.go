@@ -195,7 +195,7 @@ func (a *App) listGrants(ap *approvals, client string) error {
 	tw := tabwriter.NewWriter(a.Out, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(tw, "GRANT\tCLIENT\tACCESS\tCOVERS\tPATH\tEXPIRES")
 	for _, g := range list {
-		acc := g.Access
+		acc := grantAccess(g)
 		if g.Once {
 			acc = "one use: " + strings.Join(g.Operations, ",")
 		}

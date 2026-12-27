@@ -245,6 +245,10 @@ client** that can only interact through MCP.
     system accepted each record. It does not notice when another program running as
     you deletes or edits the log.
 
+12. **`--max-changes` counts files, not damage.** One allowed change can still replace a
+    whole file. The count applies to that temporary access only: a permanent rule for the
+    path has no such limit.
+
 ## Security testing
 
 `make test` runs `tests/security` (traversal, prefix confusion, encoded and

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Change limit for temporary access:** `permissions grant ... --for 30m --max-changes 20`
+  lets a client change at most 20 files or folders. Each created, changed, moved or
+  deleted entry counts; a request that needs more than is left is refused as a whole
+  (`CHANGE_LIMIT_REACHED`), and reading still works. Older releases ignore such a grant.
+
 ## 0.5.0 — 2026-12-27
 
 - **Claude plugin** for Claude Code, and for Cowork on your own computer: starts the

@@ -1,6 +1,7 @@
 package fsops
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -34,6 +35,62 @@ func (o *op) useGrant(d policy.Decision) error {
 	}
 	o.claimed = append(o.claimed, g.ID)
 	return nil
+}
+
+// change is a number of entries that a decision lets the request change.
+type change struct {
+	d policy.Decision
+	n int
+}
+
+// spend counts changes against the change limits of the temporary grants that
+// allow them. It is called right before the first change, and refuses all of
+// them if a limit is too low. With dryRun it only checks.
+func (o *op) spend(dryRun bool, changes ...change) error {
+	need := map[string]int{}
+	grants := map[string]*approval.Grant{}
+	for _, c := range changes {
+		if c.d.Rule == nil || c.d.Rule.Grant == nil {
+			continue
+		}
+		g := c.d.Rule.Grant
+		if _, limited := g.Left(); limited {
+			need[g.ID] += c.n
+			grants[g.ID] = g
+		}
+	}
+	for id, n := range need {
+		if left, _ := grants[id].Left(); n > left {
+			return o.overLimit(n, left)
+		}
+	}
+	if dryRun {
+		return nil
+	}
+	for id, n := range need {
+		err := approval.ErrGrantNotFound
+		if o.s.grants != nil {
+			err = o.s.grants.Spend(grants[id], n)
+		}
+		switch {
+		case errors.Is(err, approval.ErrChangeLimit):
+			return o.overLimit(n, 0)
+		case errors.Is(err, approval.ErrGrantNotFound):
+			o.ev.Decision = "deny"
+			return newErr(policy.CodeNoRule, "the temporary access ended while the request was processed; nothing was changed")
+		case err != nil:
+			o.ev.Decision = "deny"
+			return newErr(policy.CodeChangeLimit, "the change could not be counted against the limit of this temporary access, so it was refused; nothing was changed")
+		}
+	}
+	return nil
+}
+
+func (o *op) overLimit(n, left int) error {
+	o.ev.Decision = "deny"
+	return &Error{Code: policy.CodeChangeLimit,
+		Message: fmt.Sprintf("this request changes %d entr(ies), more than the temporary access still allows; nothing was changed. Stop and tell the user what you changed and what is left to do; only the user can allow more, in a terminal", n),
+		Details: map[string]any{"changes_needed": n, "changes_left": left}}
 }
 
 // releaseGrants gives single-use grants back when the request stopped only to
