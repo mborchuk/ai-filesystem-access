@@ -50,6 +50,7 @@ audit:
   max_files: 10                  # rotated files kept
   retention_days: 90
   stderr: false                  # also mirror events to stderr (host MCP logs)
+  required: false                # true: refuse requests that cannot be recorded (see below)
 
 sensitive:
   use_defaults: true             # built-in patterns (see SECURITY.md)
@@ -77,6 +78,21 @@ clients:
         confirm_full_access: false  # must be true for full_access
 ```
 
+## Refusing requests that cannot be recorded
+
+By default a request still runs when the audit log cannot be written, for example
+because the disk is full; the failure is only reported on stderr. With
+`audit.required: true`:
+
+- Each request is first recorded as `started`, before it reads or changes a file. If
+  that fails, it is refused with `AUDIT_UNAVAILABLE`.
+- If only the result cannot be recorded, the client gets `AUDIT_UNAVAILABLE` instead
+  of the result. A change may already have been made then, and the `started` record
+  shows which one.
+
+The log grows about twice as fast. Versions up to 0.4.1 do not know this setting and
+refuse everything when it is in the file, so update every copy of the program first.
+
 ## Windows paths in YAML
 
 Inside **double quotes**, YAML treats backslashes as escapes, so
@@ -93,6 +109,7 @@ or no quotes. The CLI writes valid YAML for you.
 - `custom` requires a non-empty `operations` list of known operations;
   `operations` is invalid with other profiles.
 - `full_access` requires `confirm_full_access: true`.
+- `audit.required: true` needs `audit.enabled: true`.
 - `deny` rules may not carry `allow_sensitive` or `require_approval`.
 - Approval triggers and sensitive patterns are syntax-checked; sensitive
   patterns are relative (`.env.*`, `Library/Keychains`), never absolute.

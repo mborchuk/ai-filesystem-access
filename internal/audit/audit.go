@@ -33,7 +33,7 @@ type Event struct {
 	RequestedPath string    `json:"requested_path,omitempty"`
 	ResolvedPath  string    `json:"resolved_path,omitempty"`
 	DestPath      string    `json:"destination_path,omitempty"`
-	Decision      string    `json:"decision"` // allow | deny | error | approval_required; from the CLI: approved | denied | revoked
+	Decision      string    `json:"decision"` // allow | deny | error | approval_required | started; from the CLI: approved | denied | revoked
 	Code          string    `json:"code,omitempty"`
 	Reason        string    `json:"reason,omitempty"`
 	Result        string    `json:"result,omitempty"` // ok | failed
@@ -56,7 +56,16 @@ type Logger struct {
 	size      int64
 	mirror    io.Writer
 	disabled  bool
+	closed    bool
+	torn      bool // the last write stopped in the middle of a line
 }
+
+// DecisionStarted marks a record written before a request touches a file, when
+// audit.required is set. The record with the result has the same request id.
+const DecisionStarted = "started"
+
+// ErrNotRecording is returned by Log when events are not kept.
+var ErrNotRecording = errors.New("the audit log is turned off or closed")
 
 // Options configure a Logger.
 type Options struct {
@@ -102,11 +111,11 @@ func (l *Logger) openFile() error {
 	return nil
 }
 
-// Log writes an event. Failures are reported on stderr but never block the
-// caller; a missing audit trail is itself visible via `ai-filesystem-access doctor`.
-func (l *Logger) Log(e Event) {
+// Log writes an event. Failures are reported on stderr and returned; whether
+// they stop the request is up to the caller (audit.required).
+func (l *Logger) Log(e Event) error {
 	if l == nil {
-		return
+		return ErrNotRecording
 	}
 	if e.Time.IsZero() {
 		e.Time = time.Now().UTC()
@@ -118,7 +127,7 @@ func (l *Logger) Log(e Event) {
 	e.ClientInfo = Sanitize(e.ClientInfo, 128)
 	b, err := json.Marshal(e)
 	if err != nil {
-		return
+		return err
 	}
 	b = append(b, '\n')
 	l.mu.Lock()
@@ -126,28 +135,45 @@ func (l *Logger) Log(e Event) {
 	if l.mirror != nil {
 		_, _ = l.mirror.Write(append([]byte("ai-filesystem-access audit: "), b...))
 	}
-	if l.disabled || l.f == nil {
-		return
+	if l.disabled || l.closed {
+		return ErrNotRecording
+	}
+	if l.f == nil { // an earlier rotation could not open the new file
+		if err := l.openFile(); err != nil {
+			fmt.Fprintf(os.Stderr, "ai-filesystem-access: audit write failed: %v\n", err)
+			return err
+		}
 	}
 	if l.maxBytes > 0 && l.size+int64(len(b)) > l.maxBytes {
-		l.rotate()
+		if err := l.rotate(); err != nil {
+			return err
+		}
+	}
+	if l.torn { // keep this event readable after a partial one
+		b = append([]byte{'\n'}, b...)
 	}
 	n, err := l.f.Write(b)
 	l.size += int64(n)
+	if n > 0 {
+		l.torn = n < len(b)
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ai-filesystem-access: audit write failed: %v\n", err)
 	}
+	return err
 }
 
-func (l *Logger) rotate() {
+func (l *Logger) rotate() error {
 	_ = l.f.Close()
 	name := filepath.Join(l.dir, "audit-"+time.Now().UTC().Format("20060102T150405.000000000Z")+".jsonl")
 	_ = os.Rename(filepath.Join(l.dir, FileName), name)
 	if err := l.openFile(); err != nil {
 		fmt.Fprintf(os.Stderr, "ai-filesystem-access: audit rotate failed: %v\n", err)
 		l.f = nil
+		return err
 	}
 	l.prune()
+	return nil
 }
 
 // prune removes rotated files beyond maxFiles or older than retention.
@@ -172,6 +198,7 @@ func (l *Logger) Close() error {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.closed = true
 	if l.f != nil {
 		err := l.f.Close()
 		l.f = nil

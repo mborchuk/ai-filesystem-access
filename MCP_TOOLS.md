@@ -40,6 +40,7 @@ approval flow works.
 | `APPROVAL_REQUIRED` | approval | User approval needed; `details.approval_id`, `details.command`. If `details.access` is present (ask mode), repeat the call without `approval_id` after approval |
 | `APPROVAL_INVALID` | approval | Unknown, unapproved, denied, expired, used or mismatched approval |
 | `INVALID_PATH`, `PATH_NOT_ABSOLUTE`, `INVALID_ARGUMENT` | validation | Bad input |
+| `AUDIT_UNAVAILABLE` | authorization | `audit.required` is set and the request could not be recorded |
 | `FILE_TOO_LARGE`, `LIMIT_EXCEEDED` | validation | Limits |
 | `NOT_FOUND`, `ALREADY_EXISTS`, `NOT_A_FILE`, `NOT_A_DIRECTORY`, `IS_A_DIRECTORY`, `DIRECTORY_NOT_EMPTY` | filesystem | |
 | `SPECIAL_FILE`, `BINARY_CONTENT`, `EDIT_NO_MATCH`, `EDIT_AMBIGUOUS` | filesystem | |

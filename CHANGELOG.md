@@ -7,6 +7,17 @@
   explains refusals, approvals and setup. Install it from this repository with
   `claude plugin marketplace add mborchuk/ai-filesystem-access`.
 - **Privacy page:** PRIVACY.md says what is read and stored, and how to delete it.
+- **Ready-made rules:** `permissions preset documents|coding|add-only` sets up a folder
+  in one step; `permissions presets` describes them.
+- `audit summary` shows, per client, how many requests were allowed, refused or asked
+  you, which paths were used most and what was refused.
+- `permissions suggest` lists folders without a rule that a client kept asking for,
+  with the command that would allow each one. It changes nothing.
+- `audit.required: true` (off by default) refuses requests that cannot be written to
+  the audit log, before anything is read or changed (`AUDIT_UNAVAILABLE`).
+- `setup` knows Cursor, VS Code, Windsurf (Devin Desktop) and Gemini CLI.
+- The audit log is written again once a failed rotation can be repaired; before, the
+  server stopped recording until it was restarted.
 
 ## 0.4.1 — 2026-12-25
 

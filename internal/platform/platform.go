@@ -23,6 +23,7 @@ type Platform struct {
 	Transport  string
 	ConfigFile func() (string, error) // JSON file we can merge into ("" if managed by vendor CLI)
 	ServersKey string                 // JSON key holding servers
+	TypeField  bool                   // the entry needs "type": "stdio"
 	Command    func(bin, server, client string) []string
 	Notes      []string
 	DocsURL    string
@@ -72,6 +73,31 @@ func All() []*Platform {
 			},
 			Notes:   []string{"Writes [mcp_servers.<name>] to ~/.codex/config.toml, shared by the Codex CLI and IDE extension."},
 			DocsURL: "https://developers.openai.com/codex/mcp"},
+		{ID: "cursor", Name: "Cursor", ClientID: "cursor", Transport: "stdio", ServersKey: "mcpServers", TypeField: true,
+			ConfigFile: func() (string, error) { return filepath.Join(home(), ".cursor", "mcp.json"), nil },
+			Notes: []string{"User-level file shown; a project-level file is <project>/.cursor/mcp.json.",
+				"Cursor has its own terminal and file tools; ai-filesystem-access policy does not restrict those."},
+			DocsURL: "https://cursor.com/docs/mcp"},
+		{ID: "vscode", Name: "VS Code (GitHub Copilot)", ClientID: "vscode", Transport: "stdio", ServersKey: "servers", TypeField: true,
+			Command: func(bin, server, client string) []string {
+				e := entry(bin, client, true)
+				e["name"] = server
+				b, _ := json.Marshal(e)
+				return []string{"code", "--add-mcp", string(b)}
+			},
+			Notes: []string{"Without the `code` command, or on Windows, run \"MCP: Open User Configuration\" from the Command Palette and add the entry there.",
+				"Agent mode has its own terminal and file tools; ai-filesystem-access policy does not restrict those."},
+			DocsURL: "https://code.visualstudio.com/docs/agents/reference/mcp-configuration"},
+		{ID: "windsurf", Name: "Windsurf (Devin Desktop)", ClientID: "windsurf", Transport: "stdio", ServersKey: "mcpServers",
+			ConfigFile: windsurfConfig,
+			Notes: []string{"Cascade's MCP menu has \"Open MCP config file\": check that it opens the file named above.",
+				"Cascade has its own terminal and file tools; ai-filesystem-access policy does not restrict those."},
+			DocsURL: "https://docs.devin.ai/windsurf/plugins/cascade/mcp"},
+		{ID: "gemini-cli", Name: "Gemini CLI", ClientID: "gemini-cli", Transport: "stdio", ServersKey: "mcpServers",
+			ConfigFile: func() (string, error) { return filepath.Join(home(), ".gemini", "settings.json"), nil },
+			Notes: []string{"User-level file shown; a project-level file is <project>/.gemini/settings.json. Do not use '_' in --name.",
+				"Gemini CLI has its own shell and file tools; ai-filesystem-access policy does not restrict those."},
+			DocsURL: "https://geminicli.com/docs/tools/mcp-server"},
 		{ID: "generic", Name: "Other MCP clients (stdio)", ClientID: "generic", Transport: "stdio", ServersKey: "mcpServers",
 			Notes: []string{"Most MCP clients accept the common {\"mcpServers\": {name: {command, args}}} JSON shape.", "Loopback HTTP is available with `ai-filesystem-access serve --transport http` and a bearer token (see INSTALLATION.md)."}},
 	}
@@ -84,16 +110,25 @@ func Get(id string) (*Platform, error) {
 			return p, nil
 		}
 	}
-	ids := []string{}
+	return nil, fmt.Errorf("unknown platform %q (known: %s; ChatGPT web connectors are not supported, see PLATFORMS.md)", id, strings.Join(IDs(), ", "))
+}
+
+// IDs lists the platform ids.
+func IDs() []string {
+	var ids []string
 	for _, p := range All() {
 		ids = append(ids, p.ID)
 	}
-	return nil, fmt.Errorf("unknown platform %q (known: %s; ChatGPT web connectors are not supported, see PLATFORMS.md)", id, strings.Join(ids, ", "))
+	return ids
 }
 
-// ServerEntry is the JSON server definition.
-func ServerEntry(bin, client string) map[string]any {
-	return map[string]any{"command": bin, "args": []string{"serve", "--client", client}}
+// entry is the JSON server definition.
+func entry(bin, client string, typeField bool) map[string]any {
+	e := map[string]any{"command": bin, "args": []string{"serve", "--client", client}}
+	if typeField {
+		e["type"] = "stdio"
+	}
+	return e
 }
 
 // Snippet renders a JSON snippet for file-based platforms.
@@ -102,7 +137,7 @@ func (p *Platform) Snippet(bin, server, client string) string {
 	if key == "" {
 		key = "mcpServers"
 	}
-	b, _ := json.MarshalIndent(map[string]any{key: map[string]any{server: ServerEntry(bin, client)}}, "", "  ")
+	b, _ := json.MarshalIndent(map[string]any{key: map[string]any{server: entry(bin, client, p.TypeField)}}, "", "  ")
 	return string(b)
 }
 
@@ -126,7 +161,7 @@ func (p *Platform) Merge(existing []byte, bin, server, client string, replace bo
 	if _, exists := servers[server]; exists && !replace {
 		return nil, fmt.Errorf("an MCP server named %q already exists; choose another --name or pass --replace", server)
 	}
-	servers[server] = ServerEntry(bin, client)
+	servers[server] = entry(bin, client, p.TypeField)
 	doc[p.ServersKey] = servers
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -178,3 +213,23 @@ func claudeDesktopLinuxConfig() (string, error) {
 	}
 	return filepath.Join(dir, "Claude", "claude_desktop_config.json"), nil
 }
+
+// windsurfConfig returns the file Cascade reads. Windsurf became Devin Desktop,
+// which moved it to the Devin configuration directory; an installation that
+// only has the older directory still uses the older file.
+func windsurfConfig() (string, error) {
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if runtime.GOOS == "windows" {
+		dir = os.Getenv("APPDATA")
+	} else if !filepath.IsAbs(dir) {
+		dir = filepath.Join(home(), ".config")
+	}
+	dir = filepath.Join(dir, "devin")
+	old := filepath.Join(home(), ".codeium", "windsurf")
+	if !isDir(dir) && isDir(old) {
+		return filepath.Join(old, "mcp_config.json"), nil
+	}
+	return filepath.Join(dir, "mcp_config.json"), nil
+}
+
+func isDir(p string) bool { fi, err := os.Stat(p); return err == nil && fi.IsDir() }

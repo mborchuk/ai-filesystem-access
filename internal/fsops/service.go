@@ -58,6 +58,7 @@ const (
 	CodeEditNoMatch      = "EDIT_NO_MATCH"
 	CodeEditAmbiguous    = "EDIT_AMBIGUOUS"
 	CodeNotSupported     = "NOT_SUPPORTED"
+	CodeAuditUnavailable = "AUDIT_UNAVAILABLE"
 	CodePermissionOS     = "OS_PERMISSION_DENIED"
 )
 
@@ -169,6 +170,8 @@ type op struct {
 	cfg    *config.Config
 	start  time.Time
 	ev     audit.Event
+	// started is set once the request is recorded as started (audit.required).
+	started bool
 	// claimed lists single-use grants consumed by this request.
 	claimed []string
 }
@@ -195,7 +198,9 @@ func (o *op) end(err error) error {
 			o.ev.Decision = "allow"
 		}
 		o.ev.Result = "ok"
-		o.s.audit.Log(o.ev)
+		if o.s.audit.Log(o.ev) != nil && o.auditRequired() {
+			return newErr(CodeAuditUnavailable, "the request finished but its result could not be written to the audit log, so it is withheld (audit.required). A change may already have been made: check before repeating it. Tell the user to check the free disk space and the permissions of the audit folder shown by: ai-filesystem-access config path")
+		}
 		return nil
 	}
 	e := AsError(err)
@@ -212,14 +217,32 @@ func (o *op) end(err error) error {
 		o.ev.Reason = e.Message
 	}
 	o.ev.ErrorCategory = category(e.Code)
-	o.s.audit.Log(o.ev)
+	_ = o.s.audit.Log(o.ev) // the request already failed
 	return e
+}
+
+func (o *op) auditRequired() bool { return o.cfg != nil && o.cfg.Audit.Required }
+
+// recordStart writes the request to the audit log before it touches a file,
+// and refuses it when that fails. It does nothing unless audit.required is set.
+func (o *op) recordStart() error {
+	if o.started || !o.auditRequired() {
+		return nil
+	}
+	ev := o.ev
+	ev.Decision = audit.DecisionStarted
+	if o.s.audit.Log(ev) != nil {
+		o.ev.Decision = "deny"
+		return newErr(CodeAuditUnavailable, "the audit log cannot be written, and audit.required refuses requests that are not recorded; nothing was read or changed. Tell the user to check the free disk space and the permissions of the audit folder shown by: ai-filesystem-access config path")
+	}
+	o.started = true
+	return nil
 }
 
 func category(code string) string {
 	switch code {
 	case policy.CodeDenyRule, policy.CodeNoRule, policy.CodeOpNotPermitted, policy.CodeSensitive, policy.CodeHardBoundary,
-		policy.CodeSymlinkDenied, policy.CodeClientDisabled, policy.CodeClientUnknown, policy.CodeConfigInvalid, policy.CodeTooBroad, CodeDeniedByUser, CodeHardLink, CodePolicyBoundary:
+		policy.CodeSymlinkDenied, policy.CodeClientDisabled, policy.CodeClientUnknown, policy.CodeConfigInvalid, policy.CodeTooBroad, CodeDeniedByUser, CodeHardLink, CodePolicyBoundary, CodeAuditUnavailable:
 		return "authorization"
 	case pathsec.CodeInvalidPath, pathsec.CodeNotAbsolute, CodeInvalidArgument, CodeLimitExceeded, CodeTooLarge:
 		return "validation"
@@ -262,6 +285,9 @@ func (o *op) authorize(operation policy.Operation, res *pathsec.Resolved) (polic
 	d := o.snap.Decide(operation, res)
 	if !d.Allowed {
 		return d, o.ask(operation, res, d)
+	}
+	if err := o.recordStart(); err != nil {
+		return d, err
 	}
 	return d, o.useGrant(d)
 }

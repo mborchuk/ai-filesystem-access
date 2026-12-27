@@ -58,18 +58,21 @@ Usage:
   ai-filesystem-access permissions list [--client <id>]
   ai-filesystem-access permissions check --client <id> --path <p> --operation <op>
   ai-filesystem-access permissions grant --client <id> --path <p> --access <profile> [--operations a,b] [--allow-sensitive pat,...] [--require-approval t,...]
+  ai-filesystem-access permissions presets | preset <name> --client <id> --path <dir>      (ready-made rules)
+  ai-filesystem-access permissions suggest [--client <id>] [--since 720h] [--min 3]
   ai-filesystem-access permissions revoke --client <id> --path <p>
   ai-filesystem-access approvals watch [--client <id>]
   ai-filesystem-access approvals list | show <id> | deny <id> | purge
   ai-filesystem-access approvals approve <id> [--once | --for 2h | --always]
   ai-filesystem-access approvals grants [--client <id>] | revoke <grant-id> | revoke --all [--client <id>]
-  ai-filesystem-access audit list [--client <id>] [--limit N] [--since 24h] [--json]
+  ai-filesystem-access audit list [--client <id>] [--limit N] [--since 24h] [--denied] [--json]
+  ai-filesystem-access audit summary [--client <id>] [--since 168h] [--limit 10] [--json]
   ai-filesystem-access setup <platform> [--name files] [--client <id>] [--apply [--replace]] [--rollback]
   ai-filesystem-access doctor
   ai-filesystem-access version
 
 Every command accepts --config <path> (default: $AI_FILESYSTEM_ACCESS_CONFIG or the OS user config dir).
-Platforms: claude-desktop, claude-code, kiro, kiro-cli, codex, generic.
+Platforms: claude-desktop, claude-code, kiro, kiro-cli, codex, cursor, vscode, windsurf, gemini-cli, generic.
 Profiles: read_only, read_write_no_delete, read_write, custom, full_access, deny.
 `
 

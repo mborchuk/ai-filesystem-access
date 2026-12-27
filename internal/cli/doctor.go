@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/mborchuk/ai-filesystem-access/internal/config"
@@ -96,6 +97,10 @@ func (a *App) doctor(args []string) error {
 			a.toolStatus(ok, warn, "kiro-cli", p.Name)
 		case "codex":
 			a.toolStatus(ok, warn, "codex", p.Name)
+		case "vscode":
+			if _, err := exec.LookPath("code"); err == nil {
+				a.toolStatus(ok, warn, "code", p.Name)
+			}
 		}
 		if p.ConfigFile == nil || p.ID == "generic" {
 			continue
@@ -106,6 +111,9 @@ func (a *App) doctor(args []string) error {
 		}
 		data, err := os.ReadFile(f)
 		if errors.Is(err, os.ErrNotExist) {
+			if _, err := os.Stat(filepath.Dir(f)); err != nil && slices.Contains([]string{"cursor", "windsurf", "gemini-cli"}, p.ID) {
+				continue // the app is not installed
+			}
 			warn("%s: %s not found", p.Name, f)
 			continue
 		}

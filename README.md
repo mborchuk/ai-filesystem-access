@@ -201,6 +201,20 @@ command = "/usr/local/bin/ai-filesystem-access"
 args = ["serve", "--client", "codex"]
 ```
 
+### Cursor, VS Code, Windsurf and Gemini CLI
+
+For Cursor (use `windsurf` or `gemini-cli` for the others):
+
+```bash
+ai-filesystem-access clients add cursor
+ai-filesystem-access permissions grant --client cursor --path ~/Work/project-a --access read_only
+ai-filesystem-access setup cursor --apply            # edits ~/.cursor/mcp.json with a backup
+```
+
+`ai-filesystem-access setup vscode` prints a `code --add-mcp` command instead. These
+follow each app's documentation and have not been tried in the apps yet; see
+[PLATFORMS.md](PLATFORMS.md).
+
 ### Other MCP clients (stdio)
 
 Most clients accept the same JSON shape as Claude Desktop. Point `command`
@@ -255,6 +269,21 @@ clients:
     directories:
       - {path: "~/Work/project-a", access: read_write_no_delete}
 ```
+
+Ready-made rules for one folder, `documents`, `coding` or `add-only`:
+
+```bash
+ai-filesystem-access permissions preset coding --client kiro --path ~/Work/project-a
+```
+
+### See what was used, and what was refused
+
+```bash
+ai-filesystem-access audit summary
+```
+
+`ai-filesystem-access permissions suggest` lists folders that a client kept asking for
+and prints the command that would allow each one. It changes nothing.
 
 ### Let the client ask for other files
 

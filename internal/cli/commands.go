@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -52,6 +53,7 @@ audit:
   max_size_mb: 10
   max_files: 10
   retention_days: 90
+  # required: true     # refuse requests that cannot be recorded
 
 sensitive:
   use_defaults: true    # .ssh, .aws, .env, private keys, browser profiles, ...
@@ -100,7 +102,7 @@ func (a *App) initCmd(args []string) error {
 	if err := os.MkdirAll(loc.StateDir, 0o700); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "Created %s\nState directory: %s\n\nNext steps:\n  ai-filesystem-access clients add claude-desktop\n  ai-filesystem-access permissions grant --client claude-desktop --path ~/Work --access read_only\n  ai-filesystem-access setup claude-desktop\n", loc.ConfigFile, loc.StateDir)
+	fmt.Fprintf(a.Out, "Created %s\nState directory: %s\n\nNext steps:\n  ai-filesystem-access clients add claude-desktop\n  ai-filesystem-access permissions grant --client claude-desktop --path ~/Work --access read_only\n  ai-filesystem-access setup claude-desktop\n\nReady-made rules: ai-filesystem-access permissions presets\n", loc.ConfigFile, loc.StateDir)
 	return nil
 }
 
@@ -362,12 +364,17 @@ func (a *App) permissionsCmd(args []string) error {
 	ops := fs.String("operations", "", "comma-separated operations for access custom")
 	sens := fs.String("allow-sensitive", "", "comma-separated sensitive patterns to grant")
 	appr := fs.String("require-approval", "", "comma-separated approval triggers for this rule")
+	since := fs.Duration("since", suggestPeriod, "for suggest: look at requests newer than this")
+	minCount := fs.Int("min", 3, "for suggest: only folders refused at least this often")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) == 0 {
-		return errors.New("usage: ai-filesystem-access permissions list|check|grant|revoke")
+		return errors.New("usage: ai-filesystem-access permissions list|check|grant|revoke|presets|preset <name>|suggest")
+	}
+	if pos[0] == "presets" {
+		return a.listRuleSets()
 	}
 	loc, err := a.locations(*cfgPath)
 	if err != nil {
@@ -378,6 +385,32 @@ func (a *App) permissionsCmd(args []string) error {
 		return err
 	}
 	switch pos[0] {
+	case "suggest":
+		return a.suggest(loc, cfg, *client, *since, *minCount)
+	case "preset":
+		if len(pos) != 2 || *client == "" || *path == "" {
+			return errors.New("usage: ai-filesystem-access permissions preset <name> --client <id> --path <dir> (names: ai-filesystem-access permissions presets)")
+		}
+		if *access != "" || *ops != "" || *sens != "" || *appr != "" {
+			return errors.New("a preset sets the access itself; to choose it yourself use permissions grant")
+		}
+		set, err := getRuleSet(pos[1])
+		if err != nil {
+			return err
+		}
+		exp, err := config.ExpandPath(*path)
+		if err != nil {
+			return err
+		}
+		if fi, err := os.Stat(exp); err != nil || !fi.IsDir() {
+			return fmt.Errorf("%s is not an existing folder", *path)
+		}
+		c, ok := cfg.Clients[*client]
+		if !ok {
+			return fmt.Errorf("client %q not found (ai-filesystem-access clients add %s)", *client, *client)
+		}
+		fmt.Fprintf(a.Out, "Preset %s: %s\n", set.name, set.about)
+		return a.applyGrant(loc, cfg, *client, c, set.rules(*path)...)
 	case "list":
 		for _, id := range sortedClients(cfg) {
 			if *client != "" && id != *client {
@@ -496,38 +529,50 @@ func findRule(c *config.Client, p string) int {
 	return -1
 }
 
-// applyGrant adds or replaces a rule after validation and confirmation.
-func (a *App) applyGrant(loc config.Locations, cfg *config.Config, id string, c *config.Client, r config.DirRule) error {
-	exp, err := config.ExpandPath(r.Path)
-	if err != nil {
-		return err
-	}
-	for _, p := range []string{loc.ConfigDir, loc.StateDir} {
-		if pathsec.NameEqual(exp, p, true) || strings.HasPrefix(pathsec.FoldName(p), pathsec.FoldName(exp+string(os.PathSeparator))) || strings.HasPrefix(pathsec.FoldName(exp), pathsec.FoldName(p+string(os.PathSeparator))) {
-			fmt.Fprintf(a.Out, "note: %s contains or is inside ai-filesystem-access's own configuration/state; that location stays inaccessible regardless of this rule\n", r.Path)
+// applyGrant adds or replaces rules, after validation and one confirmation.
+func (a *App) applyGrant(loc config.Locations, cfg *config.Config, id string, c *config.Client, rules ...config.DirRule) error {
+	var prompts []string
+	widens := false
+	for _, r := range rules {
+		exp, err := config.ExpandPath(r.Path)
+		if err != nil {
+			return err
 		}
-	}
-	old := ""
-	if i := findRule(c, r.Path); i >= 0 {
-		o := c.Directories[i]
-		old = fmt.Sprintf(" (replacing existing rule: access %s)", o.Access)
-		c.Directories[i] = r
-	} else {
-		c.Directories = append(c.Directories, r)
+		for _, p := range []string{loc.ConfigDir, loc.StateDir} {
+			if pathsec.NameEqual(exp, p, true) || strings.HasPrefix(pathsec.FoldName(p), pathsec.FoldName(exp+string(os.PathSeparator))) || strings.HasPrefix(pathsec.FoldName(exp), pathsec.FoldName(p+string(os.PathSeparator))) {
+				fmt.Fprintf(a.Out, "note: %s contains or is inside ai-filesystem-access's own configuration/state; that location stays inaccessible regardless of this rule\n", r.Path)
+			}
+		}
+		old := ""
+		if i := findRule(c, r.Path); i >= 0 {
+			o := c.Directories[i]
+			old = fmt.Sprintf(" (replacing existing rule: access %s)", o.Access)
+			c.Directories[i] = r
+		} else {
+			c.Directories = append(c.Directories, r)
+		}
+		if r.Access == config.AccessDeny {
+			prompts = append(prompts, fmt.Sprintf("Deny client %q all access to %s%s", id, exp, old))
+			continue
+		}
+		widens = true
+		prompt := fmt.Sprintf("Grant client %q access %q to %s%s\n  operations: %v", id, r.Access, exp, old, policy.ProfileOperations(r.Access, r.Operations))
+		if len(r.RequireApproval) > 0 {
+			prompt += fmt.Sprintf("\n  asks for your approval: %v", r.RequireApproval)
+		}
+		if len(r.AllowSensitive) > 0 {
+			prompt += fmt.Sprintf("\n  SENSITIVE patterns granted: %v", r.AllowSensitive)
+		}
+		if r.Access == config.AccessFull {
+			prompt += "\n  WARNING: full_access grants every operation on this whole tree."
+		}
+		prompts = append(prompts, prompt)
 	}
 	if err := cfg.Validate(policy.OperationNames()); err != nil {
 		return err
 	}
-	opsList := policy.ProfileOperations(r.Access, r.Operations)
-	prompt := fmt.Sprintf("Grant client %q access %q to %s%s\n  operations: %v", id, r.Access, exp, old, opsList)
-	if len(r.AllowSensitive) > 0 {
-		prompt += fmt.Sprintf("\n  SENSITIVE patterns granted: %v", r.AllowSensitive)
-	}
-	if r.Access == config.AccessFull {
-		prompt += "\n  WARNING: full_access grants every operation on this whole tree."
-	}
-	if r.Access != config.AccessDeny {
-		if err := a.confirm(prompt); err != nil {
+	if widens {
+		if err := a.confirm(strings.Join(prompts, "\n")); err != nil {
 			return err
 		}
 	}
@@ -545,12 +590,28 @@ func (a *App) auditCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(pos) > 0 && pos[0] != "list" {
+	summary := len(pos) > 0 && pos[0] == "summary"
+	if len(pos) > 0 && pos[0] != "list" && !summary {
 		return fmt.Errorf("unknown audit subcommand %q", pos[0])
 	}
 	loc, err := a.locations(*cfgPath)
 	if err != nil {
 		return err
+	}
+	if summary {
+		if *denied {
+			return errors.New("--denied is only for audit list; the summary has its own list of refused requests")
+		}
+		if *since <= 0 {
+			*since = summaryPeriod
+		}
+		rows := summaryRows
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "limit" {
+				rows = *limit
+			}
+		})
+		return a.auditSummary(mcpserver.AuditDir(loc), *client, *since, rows, *asJSON)
 	}
 	f := audit.Filter{Client: *client}
 	if *since > 0 {
@@ -561,7 +622,9 @@ func (a *App) auditCmd(args []string) error {
 		return err
 	}
 	if *denied {
-		evs = slices.DeleteFunc(evs, func(e audit.Event) bool { return slices.Contains([]string{"allow", "approved", "revoked"}, e.Decision) })
+		evs = slices.DeleteFunc(evs, func(e audit.Event) bool {
+			return slices.Contains([]string{"allow", "approved", "revoked", audit.DecisionStarted}, e.Decision)
+		})
 	}
 	if *limit > 0 && len(evs) > *limit {
 		evs = evs[len(evs)-*limit:]
@@ -617,7 +680,7 @@ func (a *App) setupCmd(args []string) error {
 		return err
 	}
 	if len(pos) == 0 {
-		return errors.New("usage: ai-filesystem-access setup <claude-desktop|claude-code|kiro|kiro-cli|codex|generic>")
+		return errors.New("usage: ai-filesystem-access setup <" + strings.Join(platform.IDs(), "|") + ">")
 	}
 	p, err := platform.Get(pos[0])
 	if err != nil {
@@ -657,6 +720,8 @@ func (a *App) setupCmd(args []string) error {
 			return err
 		}
 		fmt.Fprintf(a.Out, "Configuration file: %s\nAdd this entry under %q (keep your other servers):\n\n%s\n\n", file, p.ServersKey, p.Snippet(bin, *name, cid))
+	} else if p.Command != nil && p.ServersKey != "" {
+		fmt.Fprintf(a.Out, "Or add this entry under %q in the platform's configuration file:\n\n%s\n\n", p.ServersKey, p.Snippet(bin, *name, cid))
 	} else if p.ID == "generic" {
 		fmt.Fprintf(a.Out, "Generic stdio configuration:\n\n%s\n\n", p.Snippet(bin, *name, cid))
 	}

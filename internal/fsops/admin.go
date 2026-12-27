@@ -267,6 +267,7 @@ func (s *Service) AuditSummary(ctx context.Context, c Caller, in AuditSummaryInp
 	if err != nil {
 		return nil, newErr(CodeIO, "audit log unavailable")
 	}
+	evs = slices.DeleteFunc(evs, func(e audit.Event) bool { return e.Decision == audit.DecisionStarted })
 	out = &AuditSummaryOutput{Client: c.ClientID, Since: since.UTC().Format(time.RFC3339), Total: len(evs),
 		ByOperation: map[string]int{}, ByDecision: map[string]int{}, RecentDenials: []DenialView{}}
 	for _, e := range evs {

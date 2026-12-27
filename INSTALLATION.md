@@ -149,10 +149,11 @@ Grants that increase privileges ask for confirmation in an interactive terminal.
 ai-filesystem-access setup claude-desktop             # show the entry
 ai-filesystem-access setup claude-desktop --apply     # merge it (backup + preview + confirm)
 ai-filesystem-access setup claude-code                # prints the `claude mcp add` command
-ai-filesystem-access setup kiro | kiro-cli | codex | generic
+ai-filesystem-access setup kiro | kiro-cli | codex | cursor | vscode | windsurf | gemini-cli | generic
 ```
 
-`--apply` is offered only for JSON-file platforms (Claude Desktop, Kiro IDE).
+`--apply` is offered only for JSON-file platforms (Claude Desktop, Kiro IDE,
+Cursor, Windsurf, Gemini CLI).
 It backs up the existing file, keeps all other settings and servers, refuses
 to overwrite an existing server name without `--replace`, and can be undone
 with `ai-filesystem-access setup <platform> --rollback`. Restart the AI application.
