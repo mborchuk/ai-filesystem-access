@@ -7,7 +7,7 @@
 - **Rule** — `{path, access, …}` granting or denying a directory tree.
 - **Profile** — the `access` value: a named set of operations.
 - **Operation** — one authorizable capability.
-- **Grant** — temporary access you approved on request (see *Ask mode*).
+- **Grant** — temporary access you approved on request (see *Ask mode*) or gave with `--for`.
 
 ## Operations
 
@@ -203,6 +203,26 @@ ai-filesystem-access approvals revoke --all
 ```
 
 Turning ask mode off does not end access that you already approved; revoke it.
+
+## Access that ends by itself
+
+To give a folder or file for a limited time without waiting for a request, and
+with ask mode on or off:
+
+```bash
+ai-filesystem-access permissions grant --client codex --path ~/Work/app --access read_only --for 30m
+```
+
+- At most 24 hours, and only `read_only`, `read_write_no_delete` or `read_write`.
+- A folder includes everything in it; a file covers only that file. It must exist.
+- Nothing is added to the configuration. `permissions list` and `approvals grants`
+  show the access and when it ends; `approvals revoke <grant-id>` ends it sooner.
+- It cannot override a rule. Where a rule already covers the path, the command is
+  refused. Sensitive files, ai-filesystem-access's own files, a volume root and your
+  home directory or a parent of it are refused as well.
+- A second grant for the same path does not shorten the first; revoke that one.
+
+What the client has read by then it keeps, and files it changed stay changed.
 
 ## Suggestions
 

@@ -366,12 +366,18 @@ func (a *App) permissionsCmd(args []string) error {
 	appr := fs.String("require-approval", "", "comma-separated approval triggers for this rule")
 	since := fs.Duration("since", suggestPeriod, "for suggest: look at requests newer than this")
 	minCount := fs.Int("min", 3, "for suggest: only folders refused at least this often")
+	dur := fs.Duration("for", 0, "for grant: end the access after this long, e.g. 30m (at most 24h)")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) == 0 {
 		return errors.New("usage: ai-filesystem-access permissions list|check|grant|revoke|presets|preset <name>|suggest")
+	}
+	timed := false
+	fs.Visit(func(f *flag.Flag) { timed = timed || f.Name == "for" })
+	if timed && pos[0] != "grant" { // never make something permanent that was meant to end
+		return errors.New("--for works only with permissions grant")
 	}
 	if pos[0] == "presets" {
 		return a.listRuleSets()
@@ -412,6 +418,7 @@ func (a *App) permissionsCmd(args []string) error {
 		fmt.Fprintf(a.Out, "Preset %s: %s\n", set.name, set.about)
 		return a.applyGrant(loc, cfg, *client, c, set.rules(*path)...)
 	case "list":
+		grants := approval.NewGrantStore(mcpserver.GrantsDir(loc))
 		for _, id := range sortedClients(cfg) {
 			if *client != "" && id != *client {
 				continue
@@ -426,7 +433,7 @@ func (a *App) permissionsCmd(args []string) error {
 				fmt.Fprintln(a.Out, "  (paths without a rule: asks for your approval)")
 			}
 			if len(c.Directories) == 0 && !c.AskForAccess {
-				fmt.Fprintln(a.Out, "  (no rules: everything denied)")
+				fmt.Fprintln(a.Out, "  (no rules: everything denied, except temporary access listed here)")
 			}
 			for _, r := range c.Directories {
 				opsList := policy.ProfileOperations(r.Access, r.Operations)
@@ -443,6 +450,11 @@ func (a *App) permissionsCmd(args []string) error {
 				}
 				if t := cfg.EffectiveApprovalTriggers(c, &r); len(t) > 0 && r.Access != config.AccessDeny {
 					fmt.Fprintf(a.Out, "  %-40s approval required for: %v\n", "", t)
+				}
+			}
+			for _, g := range grants.Active(id) {
+				if !g.Once {
+					fmt.Fprintf(a.Out, "  %-40s %-22s until %s (%s)\n", safeText(g.Path), g.Access, g.Expires.Local().Format("2006-01-02 15:04:05"), g.ID)
 				}
 			}
 		}
@@ -485,6 +497,16 @@ func (a *App) permissionsCmd(args []string) error {
 		if !ok {
 			return fmt.Errorf("client %q not found (ai-filesystem-access clients add %s)", *client, *client)
 		}
+		if timed {
+			if *ops != "" || *sens != "" || *appr != "" {
+				return errors.New("--for cannot be combined with --operations, --allow-sensitive or --require-approval")
+			}
+			ap, err := a.openApprovals(*cfgPath)
+			if err != nil {
+				return err
+			}
+			return a.grantFor(ap, *client, *path, config.Access(*access), *dur)
+		}
 		r := config.DirRule{Path: *path, Access: config.Access(*access), Operations: splitList(*ops), AllowSensitive: splitList(*sens), RequireApproval: splitList(*appr)}
 		if r.Access == config.AccessFull {
 			r.ConfirmFullAccess = true
@@ -500,7 +522,7 @@ func (a *App) permissionsCmd(args []string) error {
 		}
 		idx := findRule(c, *path)
 		if idx < 0 {
-			return fmt.Errorf("client %q has no rule for %s (to block a path inside a granted directory, grant --access deny)", *client, *path)
+			return fmt.Errorf("client %q has no rule for %s (to block a path inside a granted directory, grant --access deny; to end temporary access, see approvals grants)", *client, *path)
 		}
 		c.Directories = slices.Delete(c.Directories, idx, idx+1)
 		fmt.Fprintf(a.Out, "Removed rule for %s from %s (takes effect on the next request)\n", *path, *client)
