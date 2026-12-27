@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-27
 
 - **Claude plugin** for Claude Code, and for Cowork on your own computer: starts the
   installed `ai-filesystem-access` as the client `claude-plugin`, with a skill that
@@ -16,7 +16,9 @@
 - `permissions suggest` lists folders without a rule that a client kept asking for,
   with the command that would allow each one. It changes nothing.
 - `audit.required: true` (off by default) refuses requests that cannot be written to
-  the audit log, before anything is read or changed (`AUDIT_UNAVAILABLE`).
+  the audit log, before anything is read or changed (`AUDIT_UNAVAILABLE`). Older
+  releases reject a configuration with this key: update every copy and restart the AI
+  clients before you set it.
 - `setup` knows Cursor, VS Code, Windsurf (Devin Desktop) and Gemini CLI.
 - The audit log is written again once a failed rotation can be repaired; before, the
   server stopped recording until it was restarted.
