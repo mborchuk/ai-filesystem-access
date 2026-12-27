@@ -276,6 +276,12 @@ Ready-made rules for one folder, `documents`, `coding` or `add-only`:
 ai-filesystem-access permissions preset coding --client kiro --path ~/Work/project-a
 ```
 
+Access that ends by itself, here after 30 minutes:
+
+```bash
+ai-filesystem-access permissions grant --client kiro --path ~/Work/project-a --access read_only --for 30m
+```
+
 ### See what was used, and what was refused
 
 ```bash

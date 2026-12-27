@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -211,7 +212,7 @@ func (a *App) revokeGrants(ap *approvals, ids []string) error {
 		}
 		if i := slices.IndexFunc(active, func(g approval.Grant) bool { return g.ID == id }); i >= 0 {
 			g := active[i]
-			ap.log(audit.Event{Client: g.Client, ResolvedPath: g.Path, Decision: "revoked", ApprovalID: g.Request, Reason: "temporary access revoked by the user"})
+			ap.log(audit.Event{Client: g.Client, ResolvedPath: g.Path, Decision: "revoked", ApprovalID: cmp.Or(g.Request, g.ID), Reason: "temporary access revoked by the user"})
 		}
 	}
 	fmt.Fprintf(a.Out, "Revoked %d grant(s); this takes effect on the next request\n", len(ids))

@@ -58,6 +58,7 @@ Usage:
   ai-filesystem-access permissions list [--client <id>]
   ai-filesystem-access permissions check --client <id> --path <p> --operation <op>
   ai-filesystem-access permissions grant --client <id> --path <p> --access <profile> [--operations a,b] [--allow-sensitive pat,...] [--require-approval t,...]
+  ai-filesystem-access permissions grant ... --for 30m      (ends by itself, at most 24h)
   ai-filesystem-access permissions presets | preset <name> --client <id> --path <dir>      (ready-made rules)
   ai-filesystem-access permissions suggest [--client <id>] [--since 720h] [--min 3]
   ai-filesystem-access permissions revoke --client <id> --path <p>

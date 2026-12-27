@@ -9,6 +9,8 @@
 - **Privacy page:** PRIVACY.md says what is read and stored, and how to delete it.
 - **Ready-made rules:** `permissions preset documents|coding|add-only` sets up a folder
   in one step; `permissions presets` describes them.
+- **Access that ends by itself:** `permissions grant ... --for 30m` (at most 24h) gives
+  a client a folder or file for a limited time, also when ask mode is off.
 - `audit summary` shows, per client, how many requests were allowed, refused or asked
   you, which paths were used most and what was refused.
 - `permissions suggest` lists folders without a rule that a client kept asking for,
