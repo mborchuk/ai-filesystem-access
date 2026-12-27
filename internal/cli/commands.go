@@ -692,7 +692,7 @@ func stablePath(exe string) (string, error) {
 
 func (a *App) setupCmd(args []string) error {
 	fs, cfgPath := a.flags("setup")
-	name := fs.String("name", "files", "MCP server name in the client configuration")
+	name := fs.String("name", "", "MCP server name in the client configuration (default: files; ai-filesystem for codex)")
 	client := fs.String("client", "", "ai-filesystem-access client id (default: the platform's id)")
 	apply := fs.Bool("apply", false, "merge the server into the platform's configuration file (backup + confirmation)")
 	replace := fs.Bool("replace", false, "with --apply, replace an existing server of the same name")
@@ -707,6 +707,9 @@ func (a *App) setupCmd(args []string) error {
 	p, err := platform.Get(pos[0])
 	if err != nil {
 		return err
+	}
+	if *name == "" {
+		*name = p.DefaultServer()
 	}
 	cid := *client
 	if cid == "" {

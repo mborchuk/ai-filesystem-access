@@ -68,7 +68,7 @@ Usage:
   ai-filesystem-access approvals grants [--client <id>] | revoke <grant-id> | revoke --all [--client <id>]
   ai-filesystem-access audit list [--client <id>] [--limit N] [--since 24h] [--denied] [--json]
   ai-filesystem-access audit summary [--client <id>] [--since 168h] [--limit 10] [--json]
-  ai-filesystem-access setup <platform> [--name files] [--client <id>] [--apply [--replace]] [--rollback]
+  ai-filesystem-access setup <platform> [--name <server>] [--client <id>] [--apply [--replace]] [--rollback]
   ai-filesystem-access doctor
   ai-filesystem-access version
 
