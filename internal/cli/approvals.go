@@ -65,7 +65,7 @@ func (ap *approvals) log(e audit.Event) {
 	}
 	defer lg.Close()
 	e.Tool, e.Transport, e.Operation, e.Result = "approvals", "cli", "approval", "ok"
-	lg.Log(e)
+	_ = lg.Log(e) // reported on stderr
 }
 
 func (a *App) approvalsCmd(args []string) error {

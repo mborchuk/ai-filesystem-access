@@ -144,6 +144,9 @@ type Audit struct {
 	// Stderr additionally mirrors audit events to stderr (useful because MCP
 	// hosts usually capture server stderr in their own logs).
 	Stderr bool `yaml:"stderr"`
+	// Required refuses requests that cannot be recorded (default false). It is
+	// left out of the file while unset, like Approvals.GrantTTL.
+	Required bool `yaml:"required,omitempty"`
 }
 
 // Sensitive configures sensitive-path protection.
@@ -338,6 +341,9 @@ func (c *Config) Validate(knownOps []string) error {
 	}
 	if g := c.Approvals.GrantTTL.Duration; g < 0 || g > MaxGrantTTL {
 		add("approvals.grant_ttl: must be between 0 and %s", MaxGrantTTL)
+	}
+	if c.Audit.Required && !BoolOr(c.Audit.Enabled, true) {
+		add("audit.required: needs audit.enabled: true")
 	}
 	for _, pat := range append(append([]string{}, c.Sensitive.Patterns...), c.Sensitive.Exceptions...) {
 		if err := validatePattern(pat); err != nil {

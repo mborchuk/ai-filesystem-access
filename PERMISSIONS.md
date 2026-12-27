@@ -50,6 +50,25 @@ Notes:
   is never a default. It still respects OS permissions, hard boundaries,
   sensitive-file protection, symlink/hard-link policy and approvals.
 
+## Presets
+
+Ready-made rules for one folder. You confirm them like any other grant, and can change
+or revoke them afterwards.
+
+| Preset | Rules |
+|---|---|
+| `documents` | `read_only` |
+| `coding` | `read_write`, with your approval for deleting and moving; `deny` on the folder's `.git` |
+| `add-only` | `custom`: read, search and add new files and folders; never change or delete |
+
+```bash
+ai-filesystem-access permissions preset coding --client codex --path ~/Work/app
+```
+
+`coding` blocks `.git` because a changed hook or setting there runs commands the next
+time you use git. Only the `.git` directly in the folder is covered, so use it on one
+project, not on a folder of projects.
+
 ## Rule evaluation
 
 For a request `(client, operation, path)`:
@@ -184,6 +203,21 @@ ai-filesystem-access approvals revoke --all
 ```
 
 Turning ask mode off does not end access that you already approved; revoke it.
+
+## Suggestions
+
+```bash
+ai-filesystem-access permissions suggest
+```
+
+lists existing folders that no rule covers and that a client asked for at least three
+times in the last 30 days (`--min`, `--since`), with the `permissions grant` command for
+each. It changes nothing. It never suggests sensitive locations, anything under a
+`deny` rule, folders containing something you denied in that time, your home directory
+or a parent of it, or access to delete or move.
+
+The counts come from what the AI client asked for, and a client that was misled by a
+file or web page can ask often. Decide by the folder, not by the number.
 
 ## Permission requests
 

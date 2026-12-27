@@ -154,3 +154,18 @@ func TestLegacyLocationFallbackAndMigration(t *testing.T) {
 		t.Fatal("second migration should refuse")
 	}
 }
+
+func TestAuditRequiredNeedsAudit(t *testing.T) {
+	if _, err := Parse([]byte("version: 1\naudit: {enabled: false, required: true}\n"), nil); err == nil {
+		t.Fatal("accepted without an audit log")
+	}
+	c, err := Parse([]byte("version: 1\naudit: {required: true}\n"), nil)
+	if err != nil || !c.Audit.Required {
+		t.Fatal(err)
+	}
+	// Older servers reject unknown keys: only write the setting when it is used.
+	b, err := Default().Marshal()
+	if err != nil || strings.Contains(string(b), "required:") {
+		t.Fatalf("%v\n%s", err, b)
+	}
+}

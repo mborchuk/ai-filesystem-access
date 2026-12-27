@@ -191,6 +191,8 @@ client** that can only interact through MCP.
   contents, tokens or secrets; free-text fields are sanitized and truncated.
 - Files are created `0600` inside a hard boundary; rotation and retention are
   configurable.
+- If the log cannot be written, requests still run and the failure goes to stderr.
+  `audit.required: true` refuses them instead, before anything is read or changed.
 
 ## Known limitations (read these)
 
@@ -238,6 +240,10 @@ client** that can only interact through MCP.
    with innocuous names.
 10. **No remote/multi-user deployment.** ChatGPT web connectors require a
     public HTTPS endpoint; ai-filesystem-access deliberately does not offer one.
+
+11. **`audit.required` proves a write, not storage.** It checks that the operating
+    system accepted each record. It does not notice when another program running as
+    you deletes or edits the log.
 
 ## Security testing
 

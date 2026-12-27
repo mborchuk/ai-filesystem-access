@@ -24,6 +24,10 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 | Claude desktop app | stdio | **Tested** (Code tab) | Claude 7.37095.0 (clientInfo `local-agent-mode-files/1.0.0`) | Server launched from `claude_desktop_config.json` as client `claude-desktop`; get_permissions and check_access (allowed and denied) from the app's Code tab, recorded in the audit log. The Chat tab was not exercised |
 | Claude Desktop on Linux | stdio | **Documented** | — | `setup claude-desktop` resolves the Linux config path (unit test in CI); the app itself has not been run on Linux |
 | Kiro IDE | stdio | **Documented** | — | Same `mcp.json` format as Kiro CLI (tested); IDE itself not exercised |
+| Cursor | stdio | **Documented** | — | Docs read 2026-12-27; `setup cursor` tested against a temporary home, the app not exercised |
+| VS Code (GitHub Copilot) | stdio | **Documented** | — | Docs read 2026-12-27; the printed `code --add-mcp` command was not run |
+| Windsurf (Devin Desktop) | stdio | **Documented** | — | Docs read 2026-12-27; `setup windsurf` tested against a temporary home, the app not exercised |
+| Gemini CLI | stdio | **Documented** | — | Docs read 2026-12-27; `setup gemini-cli` tested against a temporary home, the program not exercised |
 | ChatGPT (web/desktop connectors, Developer Mode) | Remote HTTPS | **Not supported** | — | See below |
 | Linux, macOS, Windows hosts | — | **Tested** | GitHub-hosted `ubuntu-latest`, `macos-latest`, `windows-latest` | Full test suite in CI (`.github/workflows/ci.yml`); on Windows the config-ownership test is skipped (not implemented) |
 
@@ -100,6 +104,26 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 - Codex can also run shell commands in its own sandbox; ai-filesystem-access does not
   govern those (see SECURITY.md).
 - Docs: https://developers.openai.com/codex/mcp
+
+## Cursor, VS Code, Windsurf and Gemini CLI
+
+| | Setup | File |
+|---|---|---|
+| Cursor | `ai-filesystem-access setup cursor --apply` | `~/.cursor/mcp.json`, key `mcpServers`, with `"type": "stdio"` |
+| VS Code | `ai-filesystem-access setup vscode` prints a `code --add-mcp` command | the user profile's `mcp.json`, key `servers`, with `"type": "stdio"` |
+| Windsurf | `ai-filesystem-access setup windsurf --apply` | `~/.config/devin/mcp_config.json` (`$XDG_CONFIG_HOME/devin/` if set), Windows `%APPDATA%\devin\mcp_config.json`, key `mcpServers` |
+| Gemini CLI | `ai-filesystem-access setup gemini-cli --apply` | `~/.gemini/settings.json`, key `mcpServers` |
+
+- Windsurf is now called Devin Desktop and moved this file. When only the older
+  `~/.codeium/windsurf` directory exists, `setup` uses `mcp_config.json` there.
+- `--apply` needs plain JSON. A file with comments is left unchanged; add the printed
+  entry by hand.
+- All four have their own terminal and file tools, which ai-filesystem-access does not
+  govern (see SECURITY.md).
+- Docs: https://cursor.com/docs/mcp,
+  https://code.visualstudio.com/docs/agents/reference/mcp-configuration,
+  https://docs.devin.ai/windsurf/plugins/cascade/mcp,
+  https://geminicli.com/docs/tools/mcp-server
 
 ## ChatGPT (Developer Mode / custom connectors) — not supported
 
