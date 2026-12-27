@@ -20,3 +20,9 @@ speak Streamable HTTP. ChatGPT connectors require a public HTTPS endpoint.
 - ChatGPT web/desktop connectors cannot use ai-filesystem-access; Codex (stdio) is the
   supported OpenAI path.
 - Stateless HTTP cannot send server→client requests (none are used).
+
+## Update (2026-12-27)
+Codex is now part of the ChatGPT desktop app and starts stdio servers from the shared
+Codex configuration, so it works there. Ordinary ChatGPT chats did not offer the server
+when tested. OpenAI's Secure MCP Tunnel can connect ChatGPT to a local stdio server
+without a public endpoint; it is not tested. The decision above is unchanged.

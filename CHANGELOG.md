@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `setup codex` suggests the server name `ai-filesystem` instead of `files`, because
+  ChatGPT has its own tool named `files`. Other platforms keep `files`, and existing
+  entries keep working.
+- Documentation: Codex in the ChatGPT desktop app works with the Codex setup; ordinary
+  ChatGPT chats do not offer the server.
+
 ## 0.5.0 — 2026-12-27
 
 - **Claude plugin** for Claude Code, and for Cowork on your own computer: starts the

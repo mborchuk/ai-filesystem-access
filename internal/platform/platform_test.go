@@ -89,6 +89,18 @@ func TestVSCodeCommand(t *testing.T) {
 	}
 }
 
+func TestDefaultServerName(t *testing.T) {
+	for _, p := range All() {
+		want := "files"
+		if p.ID == "codex" {
+			want = "ai-filesystem"
+		}
+		if got := p.DefaultServer(); got != want {
+			t.Errorf("%s: %q, want %q", p.ID, got, want)
+		}
+	}
+}
+
 func TestWindsurfConfigFile(t *testing.T) {
 	home := t.TempDir()
 	conf := filepath.Join(home, "conf")

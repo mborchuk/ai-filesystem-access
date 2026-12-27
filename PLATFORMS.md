@@ -28,7 +28,8 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 | VS Code (GitHub Copilot) | stdio | **Documented** | — | Docs read 2026-12-27; the printed `code --add-mcp` command was not run |
 | Windsurf (Devin Desktop) | stdio | **Documented** | — | Docs read 2026-12-27; `setup windsurf` tested against a temporary home, the app not exercised |
 | Gemini CLI | stdio | **Documented** | — | Docs read 2026-12-27; `setup gemini-cli` tested against a temporary home, the program not exercised |
-| ChatGPT (web/desktop connectors, Developer Mode) | Remote HTTPS | **Not supported** | — | See below |
+| Codex in the ChatGPT desktop app | stdio | **Tested** | app 26.1218.51550, its bundled codex-cli 0.180.0-alpha.5.1 | 2026-12-27, macOS, server 0.5.0. get_permissions through the bundled program (`codex exec`), recorded in the audit log as client `codex`; not repeated in the app's window |
+| ChatGPT chats (desktop app, browser) | — | **Not supported** | app 26.1218.51550 | The server was not offered in an ordinary chat; see below |
 | Linux, macOS, Windows hosts | — | **Tested** | GitHub-hosted `ubuntu-latest`, `macos-latest`, `windows-latest` | Full test suite in CI (`.github/workflows/ci.yml`); on Windows the config-ownership test is skipped (not implemented) |
 
 ## Claude Desktop
@@ -91,16 +92,18 @@ on official docs, not exercised here. **Not supported** = no safe integration.
 - Non-interactive use: `--trust-tools=@files` trusts only this server's tools.
 - Docs: https://kiro.dev/docs/cli/mcp/
 
-## OpenAI Codex (CLI and IDE extension)
+## OpenAI Codex (ChatGPT desktop app, CLI and IDE extension)
 
-- Setup: `codex mcp add files -- /usr/local/bin/ai-filesystem-access serve --client codex`
-  (writes `[mcp_servers.files]` to `~/.codex/config.toml`, shared by CLI and
-  IDE extension). Equivalent TOML:
+- Setup: `codex mcp add ai-filesystem -- /usr/local/bin/ai-filesystem-access serve --client codex`
+  (writes `[mcp_servers.ai-filesystem]` to `~/.codex/config.toml`, shared by the
+  ChatGPT desktop app, the CLI and the IDE extension). Equivalent TOML:
   ```toml
-  [mcp_servers.files]
+  [mcp_servers.ai-filesystem]
   command = "/usr/local/bin/ai-filesystem-access"
   args = ["serve", "--client", "codex"]
   ```
+- Avoid the server name `files`: ChatGPT has a built-in tool with that name and may use
+  it instead.
 - Codex can also run shell commands in its own sandbox; ai-filesystem-access does not
   govern those (see SECURITY.md).
 - Docs: https://developers.openai.com/codex/mcp
@@ -125,18 +128,23 @@ on official docs, not exercised here. **Not supported** = no safe integration.
   https://docs.devin.ai/windsurf/plugins/cascade/mcp,
   https://geminicli.com/docs/tools/mcp-server
 
-## ChatGPT (Developer Mode / custom connectors) — not supported
+## ChatGPT chats (desktop app and browser) — not supported
 
-ChatGPT connectors call a remote MCP server over public HTTPS (or via
-OpenAI's Secure MCP Tunnel) with OAuth or no authentication; they cannot launch
-a local stdio server, and `localhost` URLs are rejected. Supporting ChatGPT
-would mean exposing your filesystem to a cloud service through a tunnel with
-an OAuth authorization server, which is outside this project's local-only
-threat model. ai-filesystem-access deliberately refuses non-loopback listeners and does
-not implement OAuth. **Closest supported alternative:** use the Codex CLI or IDE
-extension (stdio) with ai-filesystem-access. If you nevertheless build a tunnel, you take
-responsibility for authentication and transport security; it is not tested
-or recommended.
+Codex is part of the ChatGPT desktop app and works there; see the Codex section above.
+This section is about ordinary ChatGPT chats.
+
+- **Desktop app:** OpenAI's documentation says that the ChatGPT desktop app, the Codex
+  CLI and the IDE extension share one MCP configuration. An ordinary chat still did not
+  offer the server on 2026-12-27 (app 26.1218.51550, macOS): three attempts, and no
+  request reached it. Use a Codex chat.
+- **Browser:** ChatGPT calls remote MCP servers over public HTTPS or through OpenAI's
+  Secure MCP Tunnel. ai-filesystem-access refuses non-loopback listeners and does not
+  implement OAuth. The tunnel's client can start a local stdio server without a public
+  endpoint, but it has not been tested with ai-filesystem-access. It would let a cloud
+  service reach your files, within the rules of the client you give it. If you use it,
+  you take responsibility for who can use the tunnel.
+- Docs: https://learn.chatgpt.com/docs/extend/mcp,
+  https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
 
 ## Other MCP clients
 
