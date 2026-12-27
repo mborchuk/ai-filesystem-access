@@ -746,12 +746,23 @@
               "access": {
                 "type": "string"
               },
+              "changes_left": {
+                "description": "changes still allowed; at 0 only reading works",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "exact": {
                 "description": "covers only this path, nothing below it",
                 "type": "boolean"
               },
               "expires": {
                 "type": "string"
+              },
+              "max_changes": {
+                "description": "how many entries may be created, changed, moved or deleted in total",
+                "type": "integer"
               },
               "operations": {
                 "items": {

@@ -367,6 +367,7 @@ func (a *App) permissionsCmd(args []string) error {
 	since := fs.Duration("since", suggestPeriod, "for suggest: look at requests newer than this")
 	minCount := fs.Int("min", 3, "for suggest: only folders refused at least this often")
 	dur := fs.Duration("for", 0, "for grant: end the access after this long, e.g. 30m (at most 24h)")
+	maxChanges := fs.Int("max-changes", 0, "with --for: allow at most this many changed, created, moved or deleted files and folders")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -374,8 +375,11 @@ func (a *App) permissionsCmd(args []string) error {
 	if len(pos) == 0 {
 		return errors.New("usage: ai-filesystem-access permissions list|check|grant|revoke|presets|preset <name>|suggest")
 	}
-	timed := false
-	fs.Visit(func(f *flag.Flag) { timed = timed || f.Name == "for" })
+	timed, limited := false, false
+	fs.Visit(func(f *flag.Flag) { timed, limited = timed || f.Name == "for", limited || f.Name == "max-changes" })
+	if limited && (!timed || *maxChanges < 1) { // never drop a limit silently
+		return errors.New("--max-changes needs a number of at least 1 and works only with permissions grant --for")
+	}
 	if timed && pos[0] != "grant" { // never make something permanent that was meant to end
 		return errors.New("--for works only with permissions grant")
 	}
@@ -454,7 +458,7 @@ func (a *App) permissionsCmd(args []string) error {
 			}
 			for _, g := range grants.Active(id) {
 				if !g.Once {
-					fmt.Fprintf(a.Out, "  %-40s %-22s until %s (%s)\n", safeText(g.Path), g.Access, g.Expires.Local().Format("2006-01-02 15:04:05"), g.ID)
+					fmt.Fprintf(a.Out, "  %-40s %-22s until %s (%s)\n", safeText(g.Path), grantAccess(g), g.Expires.Local().Format("2006-01-02 15:04:05"), g.ID)
 				}
 			}
 		}
@@ -505,7 +509,7 @@ func (a *App) permissionsCmd(args []string) error {
 			if err != nil {
 				return err
 			}
-			return a.grantFor(ap, *client, *path, config.Access(*access), *dur)
+			return a.grantFor(ap, *client, *path, config.Access(*access), *dur, *maxChanges)
 		}
 		r := config.DirRule{Path: *path, Access: config.Access(*access), Operations: splitList(*ops), AllowSensitive: splitList(*sens), RequireApproval: splitList(*appr)}
 		if r.Access == config.AccessFull {

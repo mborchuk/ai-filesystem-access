@@ -36,3 +36,11 @@ its approval adds a permanent rule and the client has to know to call it.
   limited, and requests that cannot succeed are not shown.
 - Approval through MCP elicitation is not implemented: the prompt would be drawn
   by the same application that runs the model.
+
+## Update (2026-12-27): change limit
+A timed grant can have a limit on changes (`--max-changes`). The count is a file with one
+byte per change in the state directory. A server appends first and then checks the size,
+so several servers together never allow more than the limit, without a lock that a crash
+could leave behind. The price is that a change which would just have fitted can be
+refused. The access is stored under another key, so releases that do not know the limit
+ignore the grant instead of applying it without one.

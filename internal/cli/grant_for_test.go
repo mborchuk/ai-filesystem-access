@@ -106,3 +106,52 @@ func waitFor(t *testing.T, ok func() bool) {
 	}
 	t.Fatal("still allowed after the time was up")
 }
+
+func TestGrantForMaxChanges(t *testing.T) {
+	h := newHarness(t)
+	home := filepath.Join(h.dir, "home")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	h.mustRun("init")
+	h.mustRun("clients", "add", "a")
+	proj := filepath.Join(home, "proj")
+	if err := os.MkdirAll(filepath.Join(proj, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.tty = true
+	grant := func(path, access string, more ...string) (string, int) {
+		h.in = "yes\n"
+		return h.run(append([]string{"permissions", "grant", "--client", "a", "--path", path, "--access", access}, more...)...)
+	}
+	for name, bad := range map[string][]string{
+		"without --for": {"read_write", "--max-changes", "5"},
+		"zero":          {"read_write", "--for", "30m", "--max-changes", "0"},
+		"negative":      {"read_write", "--for", "30m", "--max-changes", "-1"},
+		"too many":      {"read_write", "--for", "30m", "--max-changes", "10001"},
+		"read only":     {"read_only", "--for", "30m", "--max-changes", "5"},
+	} {
+		if out, code := grant(proj, bad[0], bad[1:]...); code == 0 {
+			t.Errorf("%s: accepted: %s", name, out)
+		}
+	}
+	out, code := grant(proj, "read_write", "--for", "30m", "--max-changes", "5")
+	if code != 0 || !strings.Contains(out, "at most 5 file(s)") {
+		t.Fatal(out)
+	}
+	for _, cmd := range [][]string{{"approvals", "grants"}, {"permissions", "list"}} {
+		if out := h.mustRun(cmd...); !strings.Contains(out, "read_write, 5 of 5 changes left") {
+			t.Fatalf("%v: %s", cmd, out)
+		}
+	}
+	h.mustRun("approvals", "revoke", "--all")
+
+	// A limit next to access without one would have no effect.
+	if out, code := grant(proj, "read_write", "--for", "30m"); code != 0 {
+		t.Fatal(out)
+	}
+	for _, p := range []string{proj, filepath.Join(proj, "sub")} {
+		if out, code := grant(p, "read_write", "--for", "30m", "--max-changes", "5"); code == 0 || !strings.Contains(out, "without a change limit") {
+			t.Fatalf("%s: %s", p, out)
+		}
+	}
+}

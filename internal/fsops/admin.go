@@ -33,6 +33,9 @@ type GrantView struct {
 	Exact      bool     `json:"exact" jsonschema:"covers only this path, nothing below it"`
 	SingleUse  bool     `json:"single_use"`
 	Expires    string   `json:"expires"`
+	// MaxChanges and ChangesLeft are set together.
+	MaxChanges  int  `json:"max_changes,omitempty" jsonschema:"how many entries may be created, changed, moved or deleted in total"`
+	ChangesLeft *int `json:"changes_left,omitempty" jsonschema:"changes still allowed; at 0 only reading works"`
 }
 
 // PermissionsOutput is the output of get_permissions.
@@ -99,6 +102,9 @@ func (s *Service) GetPermissions(ctx context.Context, c Caller) (out *Permission
 	}
 	for _, r := range o.snap.Grants {
 		gv := GrantView{Path: r.Path, Access: string(r.Access), Operations: []string{}, Exact: r.Exact, SingleUse: r.Grant.Once, Expires: r.Grant.Expires.Format(time.RFC3339)}
+		if left, limited := r.Grant.Left(); limited {
+			gv.MaxChanges, gv.ChangesLeft = r.Grant.MaxChanges, &left
+		}
 		for _, op := range r.Ops {
 			gv.Operations = append(gv.Operations, string(op))
 		}

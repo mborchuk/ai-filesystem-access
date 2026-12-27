@@ -71,7 +71,7 @@ func (s *Snapshot) AskFor(op Operation, res *pathsec.Resolved, d Decision) (*Ask
 	if s.Err != nil || s.Client == nil || !s.Client.AskForAccess {
 		return nil, d
 	}
-	if d.Code != CodeNoRule && (d.Code != CodeOpNotPermitted || d.Rule == nil || d.Rule.Grant == nil) {
+	if d.Code != CodeNoRule && d.Code != CodeChangeLimit && (d.Code != CodeOpNotPermitted || d.Rule == nil || d.Rule.Grant == nil) {
 		return nil, d
 	}
 	ask := &Ask{Access: AccessFor(op), Exact: true}

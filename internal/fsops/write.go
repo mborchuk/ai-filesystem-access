@@ -58,20 +58,27 @@ func firstMissing(res *pathsec.Resolved) int {
 	return len(res.Comps)
 }
 
-// ensureParents authorizes and creates missing parent directories of res.
-func (o *op) ensureParents(sc *scope, res *pathsec.Resolved, create bool) error {
+// ensureParents authorizes and creates missing parent directories of res. It
+// also counts the change to res itself, which d allows.
+func (o *op) ensureParents(sc *scope, res *pathsec.Resolved, create bool, d policy.Decision) error {
 	fm := firstMissing(res)
 	last := len(res.Comps) - 1
+	changes := []change{{d, 1}}
 	if fm >= last {
-		return nil
+		return o.spend(false, changes...)
 	}
 	if !create {
 		return newErr(CodeNotFound, "parent directory does not exist (set create_parents to create it)")
 	}
 	for i := fm; i < last; i++ {
-		if _, err := o.authorize(policy.OpCreateDirectory, prefix(res, i+1)); err != nil {
+		pd, err := o.authorize(policy.OpCreateDirectory, prefix(res, i+1))
+		if err != nil {
 			return err
 		}
+		changes = append(changes, change{pd, 1})
+	}
+	if err := o.spend(false, changes...); err != nil {
+		return err
 	}
 	for i := fm; i < last; i++ {
 		rel, err := sc.rel(res.Comps[:i+1])
@@ -239,7 +246,7 @@ func (s *Service) CreateFile(ctx context.Context, c Caller, in CreateFileInput) 
 		return nil, err
 	}
 	defer sc.Close()
-	if err := o.ensureParents(sc, res, in.CreateParents); err != nil {
+	if err := o.ensureParents(sc, res, in.CreateParents, d); err != nil {
 		return nil, err
 	}
 	dir, leaf, closeFn, err := parentDir(sc, res)
@@ -295,7 +302,7 @@ func (s *Service) WriteFile(ctx context.Context, c Caller, in WriteFileInput) (o
 			return nil, err
 		}
 		defer sc.Close()
-		if err := o.ensureParents(sc, res, in.CreateParents); err != nil {
+		if err := o.ensureParents(sc, res, in.CreateParents, d); err != nil {
 			return nil, err
 		}
 		dir, leaf, closeFn, err := parentDir(sc, res)
@@ -349,6 +356,9 @@ func (s *Service) WriteFile(ctx context.Context, c Caller, in WriteFileInput) (o
 	newHash := sha(data)
 	if err := o.requireApproval(approvalNeeded(d, []string{config.ApproveOverwrite}), "write_file", []string{res.Path()},
 		map[string]string{"content_sha256": newHash, "expected_sha256": in.ExpectedSHA256}, in.ApprovalID); err != nil {
+		return nil, err
+	}
+	if err := o.spend(false, change{d, 1}); err != nil {
 		return nil, err
 	}
 	n, err := atomicReplace(dir, leaf, bytes.NewReader(data), cur.Mode().Perm(), cur)
@@ -478,6 +488,9 @@ func (s *Service) EditFile(ctx context.Context, c Caller, in EditFileInput) (out
 		return nil, err
 	}
 	defer closeDir()
+	if err := o.spend(false, change{d, 1}); err != nil {
+		return nil, err
+	}
 	if _, err := atomicReplace(dir, leaf, bytes.NewReader(newData), fi.Mode().Perm(), fi); err != nil {
 		return nil, err
 	}
@@ -537,7 +550,7 @@ func (s *Service) CreateDirectory(ctx context.Context, c Caller, in CreateDirect
 		return nil, err
 	}
 	defer sc.Close()
-	if err := o.ensureParents(sc, res, in.Parents); err != nil {
+	if err := o.ensureParents(sc, res, in.Parents, d); err != nil {
 		return nil, err
 	}
 	dir, leaf, closeFn, err := parentDir(sc, res)
@@ -628,7 +641,7 @@ func (s *Service) CopyFile(ctx context.Context, c Caller, in CopyFileInput) (out
 		return nil, err
 	}
 	defer sc.Close()
-	if err := o.ensureParents(sc, dst, in.CreateParents); err != nil {
+	if err := o.ensureParents(sc, dst, in.CreateParents, dd); err != nil {
 		return nil, err
 	}
 	dir, leaf, closeFn, err := parentDir(sc, dst)
@@ -796,6 +809,15 @@ func (o *op) move(srcPath, dstPath string, operation policy.Operation, approvalI
 	if entries > o.cfg.Limits.BulkThreshold {
 		triggers = append(triggers, config.ApproveBulk)
 	}
+	// Source and destination are usually under the same grant, which then counts
+	// each moved entry once.
+	changes := []change{{sd, entries}}
+	if !sameGrant(sd, dd) {
+		changes = append(changes, change{dd, entries})
+	}
+	if err := o.spend(true, changes...); err != nil { // before asking for an approval
+		return nil, err
+	}
 	if err := o.requireApproval(approvalNeeded(sd, triggers), string(operation), []string{src.Path(), dst.Path()},
 		map[string]string{"entries": strconv.Itoa(entries)}, approvalID); err != nil {
 		return nil, err
@@ -837,6 +859,9 @@ func (o *op) move(srcPath, dstPath string, operation policy.Operation, approvalI
 	if err := verifySame(pfi, dp[len(dp)-1].Info); err != nil {
 		return nil, err
 	}
+	if err := o.spend(false, changes...); err != nil {
+		return nil, err
+	}
 	if cur.Mode().IsRegular() {
 		// No-clobber: link(2) fails if the destination exists.
 		err = sc.root.Link(srel, drel)
@@ -863,6 +888,10 @@ func (o *op) move(srcPath, dstPath string, operation policy.Operation, approvalI
 	}
 	o.ev.Count = entries
 	return &MoveResult{Source: src.Path(), Destination: dst.Path(), Entries: entries}, nil
+}
+
+func sameGrant(a, b policy.Decision) bool {
+	return a.Rule != nil && b.Rule != nil && a.Rule.Grant != nil && b.Rule.Grant != nil && a.Rule.Grant.ID == b.Rule.Grant.ID
 }
 
 // DeleteInput is the input of delete_file.
@@ -910,8 +939,14 @@ func (s *Service) Delete(ctx context.Context, c Caller, in DeleteInput) (out *De
 	if len(tree)+1 > o.cfg.Limits.BulkThreshold {
 		triggers = append(triggers, config.ApproveBulk)
 	}
+	if err := o.spend(true, change{d, len(tree) + 1}); err != nil { // before asking for an approval
+		return nil, err
+	}
 	if err := o.requireApproval(approvalNeeded(d, triggers), "delete", []string{res.Path()},
 		map[string]string{"recursive": strconv.FormatBool(in.Recursive), "entries": strconv.Itoa(len(tree) + 1)}, in.ApprovalID); err != nil {
+		return nil, err
+	}
+	if err := o.spend(false, change{d, len(tree) + 1}); err != nil {
 		return nil, err
 	}
 	deleted := 0

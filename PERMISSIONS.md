@@ -222,6 +222,27 @@ ai-filesystem-access permissions grant --client codex --path ~/Work/app --access
   home directory or a parent of it are refused as well.
 - A second grant for the same path does not shorten the first; revoke that one.
 
+Add `--max-changes` to stop a client that changes more than you expected:
+
+```bash
+ai-filesystem-access permissions grant --client codex --path ~/Work/app --access read_write --for 30m --max-changes 20
+```
+
+- Every file or folder that is created, changed, moved or deleted counts as one, also
+  each entry inside a folder that is moved or deleted. Editing one file twice counts
+  twice. Reading does not count.
+- A request that needs more than is left is refused as a whole, before it changes
+  anything (`CHANGE_LIMIT_REACHED`). When nothing is left, reading still works until the
+  time is up.
+- To allow more, run the command again: the new changes are added. With ask mode on,
+  the client asks you for each further file instead.
+- All running servers of a client share one count, and it survives a restart. A change
+  that fails at the last moment can still be counted, so a client may get slightly
+  fewer changes, never more.
+- `approvals grants`, `permissions list` and `get_permissions` show how many are left.
+- Releases up to 0.5.0 do not know the limit. They ignore such a grant, so it gives no
+  access there.
+
 What the client has read by then it keeps, and files it changed stay changed.
 
 ## Suggestions

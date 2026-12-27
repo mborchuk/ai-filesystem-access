@@ -242,7 +242,7 @@ func (o *op) recordStart() error {
 func category(code string) string {
 	switch code {
 	case policy.CodeDenyRule, policy.CodeNoRule, policy.CodeOpNotPermitted, policy.CodeSensitive, policy.CodeHardBoundary,
-		policy.CodeSymlinkDenied, policy.CodeClientDisabled, policy.CodeClientUnknown, policy.CodeConfigInvalid, policy.CodeTooBroad, CodeDeniedByUser, CodeHardLink, CodePolicyBoundary, CodeAuditUnavailable:
+		policy.CodeSymlinkDenied, policy.CodeClientDisabled, policy.CodeClientUnknown, policy.CodeConfigInvalid, policy.CodeTooBroad, policy.CodeChangeLimit, CodeDeniedByUser, CodeHardLink, CodePolicyBoundary, CodeAuditUnavailable:
 		return "authorization"
 	case pathsec.CodeInvalidPath, pathsec.CodeNotAbsolute, CodeInvalidArgument, CodeLimitExceeded, CodeTooLarge:
 		return "validation"
