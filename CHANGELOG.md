@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-28
 
 - **Change limit for temporary access:** `permissions grant ... --for 30m --max-changes 20`
   lets a client change at most 20 files or folders. Each created, changed, moved or
