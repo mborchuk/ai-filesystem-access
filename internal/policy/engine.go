@@ -320,7 +320,7 @@ func (s *Snapshot) Decide(op Operation, res *pathsec.Resolved) Decision {
 			if _, ok := s.match(r, hc); ok {
 				inScope = true
 				if r.Access == config.AccessDeny {
-					return Decision{Code: CodeDenyRule, Reason: fmt.Sprintf("path traverses a symbolic link inside denied directory %q", r.Path), Rule: r}
+					return Decision{Code: CodeDenyRule, Reason: fmt.Sprintf("denied by rule %q", r.Path), Rule: r}
 				}
 			}
 		}

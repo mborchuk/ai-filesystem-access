@@ -34,28 +34,25 @@ func Match(pattern, rel string, fold bool) bool {
 }
 
 func matchSegs(p, s []string) bool {
-	for len(p) > 0 {
-		if p[0] == "**" {
-			for len(p) > 1 && p[1] == "**" {
-				p = p[1:]
+	// ok[j] reports whether the pattern segments seen so far match s[:j]. One
+	// pass per pattern segment keeps the cost at len(p)*len(s); trying every
+	// split at each "**" would be exponential.
+	ok := make([]bool, len(s)+1)
+	ok[0] = true
+	for _, seg := range p {
+		if seg == "**" {
+			for j := 1; j <= len(s); j++ {
+				ok[j] = ok[j] || ok[j-1]
 			}
-			if len(p) == 1 {
-				return true
+			continue
+		}
+		for j := len(s); j > 0; j-- {
+			ok[j] = ok[j-1]
+			if ok[j] {
+				ok[j], _ = path.Match(seg, s[j-1])
 			}
-			for i := 0; i <= len(s); i++ {
-				if matchSegs(p[1:], s[i:]) {
-					return true
-				}
-			}
-			return false
 		}
-		if len(s) == 0 {
-			return false
-		}
-		if ok, _ := path.Match(p[0], s[0]); !ok {
-			return false
-		}
-		p, s = p[1:], s[1:]
+		ok[0] = false
 	}
-	return len(s) == 0
+	return ok[len(s)]
 }

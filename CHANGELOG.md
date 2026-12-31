@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+Security fixes. None of the problems let a client read or change files outside its
+rules. They were found in a review of the project, not reported as used by anyone.
+
+- **Approvals are bound to what you approved.** After you approved a copy over an
+  existing file, a delete or a move, a client could put other files of the same size
+  or number in place first. Copies now include the hash of the content, and deletes
+  and moves a fingerprint of every entry.
+- **Moves need the approval of both rules.** A `move` or `bulk` approval required only
+  by the destination's rule was not asked for.
+- **More secret files are protected by default:** key files such as `id_rsa_github` and
+  `id_ed25519_work`, `.envrc`, `*.env.local`, `credentials.csv` and similar,
+  `client_secret*.json`, `*_accessKeys.csv`, `.htpasswd`, `.s3cfg`, `.boto`, `.dockercfg`,
+  `kubeconfig` and `.codex/auth.json`. If a client needs one of them, add it to
+  `allow_sensitive` of the rule or to `sensitive.exceptions`.
+- **Moving or renaming a directory** checks the new path of every entry, so sensitive
+  files cannot lose their protection and nothing lands under a `deny` rule.
+- **Answers no longer reveal whether a path without access exists.** `check_access`
+  leaves out `exists` and `resolved_path` for such paths.
+- **Searches keep to the time limit.** A pattern with many `**` could take far longer.
+  A search accepts at most 100 patterns.
+
 ## 0.6.0 — 2026-12-28
 
 - **Change limit for temporary access:** `permissions grant ... --for 30m --max-changes 20`

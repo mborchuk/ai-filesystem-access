@@ -77,7 +77,7 @@ can decide when to ask the user before a call. A test
 | `get_file_info` | `metadata` | **path** (final symlink not followed) | type, size, mode, modified, hard_links, symlink_target, sensitive_matches, allowed_operations |
 | `get_file_hash` | `read` | **path** | algorithm (`sha256`), hash, size, modified |
 | `get_permissions` | — (own client only) | — | client, enabled, default_access, base_directory, rules[], rule_precedence, symlinks, hard_links, sensitive_patterns, limits, notes |
-| `check_access` | — (own client only) | **path**, operation | allowed, code, reason, governing_rule, allowed_operations, approval_may_be_required_for, can_ask_user |
+| `check_access` | — (own client only) | **path**, operation | allowed, code, reason, exists and resolved_path (left out without access), governing_rule, allowed_operations, approval_may_be_required_for, can_ask_user |
 
 Security notes: listings show denied/sensitive entries as `restricted` with
 no details; searches skip denied subtrees and never follow symlinks; content
@@ -89,15 +89,15 @@ search skips binary (NUL in first 8 KiB), oversized and sensitive files.
 |---|---|---|---|
 | `create_file` | `create_file` (+`create_directory` for parents) | **path**, **content**, encoding, create_parents | `O_EXCL`; never overwrites (`ALREADY_EXISTS`) |
 | `write_file` | `write` (existing) / `create_file` (new) | **path**, **content**, encoding, expected_sha256, create_parents, approval_id | Atomic temp+rename, preserves mode; optional optimistic check; trigger `overwrite` |
-| `edit_file` | `edit` | **path**, **edits**[{old_text, new_text, replace_all}] (≤100), expected_sha256, dry_run | UTF-8 only; each `old_text` must match once unless `replace_all`; all-or-nothing; returns diff and hashes |
+| `edit_file` | `edit` | **path**, **edits**[{old_text, new_text, replace_all}] (≤100), expected_sha256, dry_run | UTF-8 only; each `old_text` must match once unless `replace_all`; all-or-nothing; returns diff and hashes; no approval trigger |
 | `create_directory` | `create_directory` | **path**, parents | `parents: true` is idempotent |
 | `copy_file` | `read` (source) + `copy` (destination) (+`write` to overwrite) | **source**, **destination**, overwrite, create_parents, approval_id | Regular files only, ≤ `max_hash_bytes`; trigger `overwrite` |
-| `move_file` | `move` (source, destination, every entry) + `create_file`/`create_directory` (destination) | **source**, **destination**, approval_id | Never overwrites; refuses trees with nested rules/sensitive/protected entries; triggers `move`, `bulk` |
+| `move_file` | `move` (source, destination, every entry) + `create_file`/`create_directory` (destination) | **source**, **destination**, approval_id | Never overwrites; refuses trees with nested rules/sensitive/protected entries; triggers `move`, `bulk` of the source's and the destination's rule |
 | `rename_file` | `rename` (source and new name) | **path**, **new_name** (single component), approval_id | Same directory; never overwrites |
 | `delete_file` | `delete` (every entry) | **path**, recursive, approval_id | Removes links not targets; rule roots refused; triggers `delete`, `recursive_delete`, `bulk` |
 
 Maximum payloads (defaults): `content` 10 MiB after decoding; `edits` 100;
-`paths` 50; patterns 512 bytes; query 1024 bytes; path 4096 bytes.
+`paths` 50; patterns 512 bytes each, 100 per search; query 1024 bytes; path 4096 bytes.
 
 ## Administrative tools (self-service, unprivileged)
 

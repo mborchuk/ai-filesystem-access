@@ -17,13 +17,16 @@ var DefaultSensitivePatterns = []string{
 	".terraform.d", ".vault-token", ".password-store", ".local/share/keyrings",
 	".m2/settings.xml", ".gradle/gradle.properties", ".cargo/credentials", ".cargo/credentials.toml",
 	// Environment files.
-	".env", ".env.*", "*.env",
+	".env", ".env.*", "*.env", ".envrc", "*.env.local",
 	// Private keys and keystores.
-	"id_rsa", "id_rsa.*", "id_dsa", "id_dsa.*", "id_ecdsa", "id_ecdsa.*", "id_ed25519", "id_ed25519.*",
+	"id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*",
 	"*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "*.ppk",
 	// Credential files.
 	".netrc", "_netrc", ".npmrc", ".pypirc", ".git-credentials", ".pgpass", ".my.cnf",
 	"credentials", "credentials.json", "credentials.toml", "credentials.yml", "credentials.yaml",
+	"credentials.csv", "credentials.db", "credentials.ini", "credentials.txt", "credentials.xml", "credentials.properties",
+	"application_default_credentials.json", "client_secret*.json", "*_accessKeys.csv", "rootkey.csv",
+	".dockercfg", ".s3cfg", ".boto", ".htpasswd", "kubeconfig", "*.kubeconfig", ".codex/auth.json",
 	"secrets.json", "secrets.yml", "secrets.yaml", "service-account*.json", "*.tfstate", "*.tfstate.*",
 	"*.kdbx", "*.kdb", "*.1pux", "*.agilekeychain", "*.opvault",
 	// Browser profiles and credential databases.

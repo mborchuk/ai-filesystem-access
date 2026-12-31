@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -35,6 +36,10 @@ const (
 type Error struct {
 	Code string
 	Msg  string
+	// At is the location that caused the error, or nil when the input itself is
+	// malformed. The message describes that location, so it must not reach a
+	// client that may not know about it.
+	At *Resolved
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Msg }
@@ -277,6 +282,10 @@ func Resolve(p string, opts Options) (*Resolved, error) {
 	}
 	res := &Resolved{Input: input, Volume: root}
 	stack := []Component{{Name: "", Info: rootInfo}}
+	failAt := func(extra []Component, code, f string, a ...any) error {
+		at := &Resolved{Input: input, Volume: root, Comps: append(slices.Clone(stack), extra...), Hops: res.Hops}
+		return &Error{Code: code, Msg: fmt.Sprintf(f, a...), At: at}
+	}
 	queue := splitPath(p[len(vol):])
 	hops := 0
 
@@ -301,7 +310,7 @@ func Resolve(p string, opts Options) (*Resolved, error) {
 			continue
 		}
 		if !parent.Info.IsDir() {
-			return nil, errf(CodeNotDirectory, "%q is not a directory", JoinComps(root, stack))
+			return nil, failAt(nil, CodeNotDirectory, "%q is not a directory", JoinComps(root, stack))
 		}
 		cur := filepath.Join(JoinComps(root, stack), name)
 		fi, err := os.Lstat(cur)
@@ -310,7 +319,7 @@ func Resolve(p string, opts Options) (*Resolved, error) {
 			continue
 		}
 		if err != nil {
-			return nil, errf(CodeResolveFailed, "cannot stat path component %q: %s", cur, describeErr(err))
+			return nil, failAt([]Component{{Name: name}}, CodeResolveFailed, "cannot stat path component %q: %s", cur, describeErr(err))
 		}
 		mode := fi.Mode()
 		if mode&fs.ModeSymlink != 0 {
@@ -321,18 +330,18 @@ func Resolve(p string, opts Options) (*Resolved, error) {
 			}
 			hops++
 			if hops > maxHops {
-				return nil, errf(CodeSymlinkLoop, "too many levels of symbolic links")
+				return nil, failAt([]Component{{Name: name, Info: fi}}, CodeSymlinkLoop, "too many levels of symbolic links")
 			}
 			target, err := os.Readlink(cur)
 			if err != nil {
-				return nil, errf(CodeResolveFailed, "cannot read symbolic link %q", cur)
+				return nil, failAt([]Component{{Name: name, Info: fi}}, CodeResolveFailed, "cannot read symbolic link %q", cur)
 			}
 			parentCopy := append([]Component(nil), stack...)
 			res.Hops = append(res.Hops, SymlinkHop{Location: cur, Parent: parentCopy, Target: target})
 			if filepath.IsAbs(target) {
 				tvol := filepath.VolumeName(target)
 				if tvol != vol {
-					return nil, errf(CodeResolveFailed, "symbolic link %q points to another volume", cur)
+					return nil, failAt([]Component{{Name: name, Info: fi}}, CodeResolveFailed, "symbolic link %q points to another volume", cur)
 				}
 				stack = stack[:1]
 				target = target[len(tvol):]
@@ -343,7 +352,7 @@ func Resolve(p string, opts Options) (*Resolved, error) {
 		if mode&fs.ModeIrregular != 0 && mode&fs.ModeDir != 0 || (mode&fs.ModeIrregular != 0 && !last) {
 			// Windows junctions / mount points and other reparse points are
 			// not followed: fail closed.
-			return nil, errf(CodeReparsePoint, "%q is a junction or reparse point; traversal is not supported", cur)
+			return nil, failAt([]Component{{Name: name, Info: fi}}, CodeReparsePoint, "%q is a junction or reparse point; traversal is not supported", cur)
 		}
 		stack = append(stack, Component{Name: name, Info: fi})
 	}

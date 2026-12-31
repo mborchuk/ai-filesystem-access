@@ -57,7 +57,11 @@
           "type": "string"
         },
         "exists": {
-          "type": "boolean"
+          "description": "left out when this client has no access to the path",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "governing_rule": {
           "additionalProperties": true,
@@ -73,13 +77,12 @@
           "type": "string"
         },
         "resolved_path": {
+          "description": "real path; left out when this client has no access to it",
           "type": "string"
         }
       },
       "required": [
         "path",
-        "resolved_path",
-        "exists",
         "allowed",
         "code",
         "reason",

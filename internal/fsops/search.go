@@ -69,6 +69,10 @@ func (o *op) walk(sc *scope, res *pathsec.Resolved, maxDepth int, operation poli
 		slices.SortFunc(ents, func(a, b fs.DirEntry) int { return strings.Compare(b.Name(), a.Name()) })
 		var subdirs []item
 		for _, e := range ents {
+			if o.ctxErr() != nil {
+				st.Truncated, st.TruncatedBy = true, "timeout"
+				return st, nil
+			}
 			st.Visited++
 			if maxEntries > 0 && st.Visited > maxEntries {
 				st.Truncated, st.TruncatedBy = true, "max_search_entries"
@@ -110,6 +114,9 @@ func (o *op) walk(sc *scope, res *pathsec.Resolved, maxDepth int, operation poli
 			stack = append(stack, subdirs[i])
 		}
 	}
+	if o.ctxErr() != nil { // the last entry was not finished
+		st.Truncated, st.TruncatedBy = true, "timeout"
+	}
 	return st, nil
 }
 
@@ -142,7 +149,13 @@ func (o *op) limits(maxResults, maxDepth int) (int, int) {
 	return r, d
 }
 
+// maxGlobs bounds the patterns that every visited entry is compared with.
+const maxGlobs = 100
+
 func validGlobs(ps ...string) error {
+	if len(ps) > maxGlobs {
+		return newErr(CodeInvalidArgument, "at most %d patterns are allowed", maxGlobs)
+	}
 	for _, p := range ps {
 		if len(p) > 512 {
 			return newErr(CodeInvalidArgument, "pattern too long")
@@ -314,6 +327,9 @@ func (s *Service) SearchContent(ctx context.Context, c Caller, in SearchContentI
 		line := 0
 		for sc.Scan() {
 			line++
+			if line%256 == 0 && o.ctxErr() != nil {
+				return false // the caller reports the timeout
+			}
 			b := sc.Bytes()
 			loc := re.FindIndex(b)
 			if loc == nil {
@@ -336,6 +352,9 @@ func (s *Service) SearchContent(ctx context.Context, c Caller, in SearchContentI
 			out.Stats = &walkStats{Visited: 1, Truncated: true, TruncatedBy: "max_results"}
 		} else {
 			out.Stats = &walkStats{Visited: 1}
+			if o.ctxErr() != nil {
+				out.Stats.Truncated, out.Stats.TruncatedBy = true, "timeout"
+			}
 		}
 		o.ev.Count = len(out.Matches)
 		return out, nil

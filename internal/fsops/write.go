@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -289,7 +291,7 @@ func (s *Service) WriteFile(ctx context.Context, c Caller, in WriteFileInput) (o
 		return nil, err
 	}
 	if !res.Exists() {
-		if in.ExpectedSHA256 != "" {
+		if in.ExpectedSHA256 != "" && o.mayAttempt(policy.OpCreateFile, res) {
 			return nil, newErr(CodeHashMismatch, "expected_sha256 was given but the file does not exist")
 		}
 		o.ev.Operation = string(policy.OpCreateFile)
@@ -590,6 +592,22 @@ func sensitiveFlowCheck(src, dst policy.Decision) error {
 	return nil
 }
 
+// hashCheckReader fails at the end of the data when its hash is not want, so
+// that the caller does not put the data in place.
+type hashCheckReader struct {
+	r    io.Reader
+	h    hash.Hash
+	want string
+}
+
+func (c *hashCheckReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	if err == io.EOF && hex.EncodeToString(c.h.Sum(nil)) != c.want {
+		return n, newErr(CodeConcurrent, "the source changed after the user approved the copy; nothing was changed")
+	}
+	return n, err
+}
+
 // CopyFile copies a regular file. Source requires read; destination requires copy.
 func (s *Service) CopyFile(ctx context.Context, c Caller, in CopyFileInput) (out *WriteResult, err error) {
 	o := s.begin(ctx, c, "copy_file", string(policy.OpCopy))
@@ -630,9 +648,19 @@ func (s *Service) CopyFile(ctx context.Context, c Caller, in CopyFileInput) (out
 	if fi.Size() > limit {
 		return nil, newErr(CodeTooLarge, "source exceeds the copy limit (%d bytes)", limit)
 	}
-	if dst.Exists() {
-		if err := o.requireApproval(approvalNeeded(dd, []string{config.ApproveOverwrite}), "copy_file", []string{src.Path(), dst.Path()},
-			map[string]string{"overwrite": "true", "source_size": strconv.FormatInt(fi.Size(), 10)}, in.ApprovalID); err != nil {
+	approvedHash := ""
+	if triggers := approvalNeeded(dd, []string{config.ApproveOverwrite}); dst.Exists() && len(triggers) > 0 {
+		// The user approves this content, not whatever the source holds later.
+		sum := sha256.New()
+		if _, err := io.Copy(sum, &ctxReader{ctx: o.ctx, r: io.LimitReader(f, limit)}); err != nil {
+			return nil, err
+		}
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return nil, err
+		}
+		approvedHash = hex.EncodeToString(sum.Sum(nil))
+		if err := o.requireApproval(triggers, "copy_file", []string{src.Path(), dst.Path()},
+			map[string]string{"overwrite": "true", "source_size": strconv.FormatInt(fi.Size(), 10), "source_sha256": approvedHash}, in.ApprovalID); err != nil {
 			return nil, err
 		}
 	}
@@ -650,7 +678,10 @@ func (s *Service) CopyFile(ctx context.Context, c Caller, in CopyFileInput) (out
 	}
 	defer closeFn()
 	h := sha256.New()
-	r := io.TeeReader(&ctxReader{ctx: o.ctx, r: io.LimitReader(f, limit)}, h)
+	var r io.Reader = io.TeeReader(&ctxReader{ctx: o.ctx, r: io.LimitReader(f, limit)}, h)
+	if approvedHash != "" {
+		r = &hashCheckReader{r: r, h: h, want: approvedHash}
+	}
 	var n int64
 	if dst.Exists() {
 		cur, err := dir.Lstat(leaf)
@@ -747,6 +778,28 @@ func (o *op) collectTree(sc *scope, res *pathsec.Resolved, operation policy.Oper
 	return entries, nil
 }
 
+// checkMovedTree refuses to move a directory when an entry inside it would no
+// longer be allowed, or no longer be protected as sensitive, at its new path.
+func (o *op) checkMovedTree(src, dst *pathsec.Resolved, tree []*pathsec.Resolved, operation policy.Operation) error {
+	for _, e := range tree {
+		if err := o.ctxErr(); err != nil {
+			return err
+		}
+		at := &pathsec.Resolved{Input: dst.Input, Volume: dst.Volume, Comps: slices.Clone(dst.Comps), Hops: dst.Hops}
+		for _, c := range e.Comps[len(src.Comps):] {
+			at.Comps = append(at.Comps, pathsec.Component{Name: c.Name})
+		}
+		to := o.snap.Decide(operation, at)
+		if !to.Allowed {
+			return newErr(CodePolicyBoundary, "an entry inside the directory is not permitted at its new path (denied rule or sensitive file); nothing was changed")
+		}
+		if err := sensitiveFlowCheck(o.snap.Decide(operation, e), to); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (o *op) move(srcPath, dstPath string, operation policy.Operation, approvalID string) (*MoveResult, error) {
 	src, sd, err := o.resolveAuthorize(srcPath, operation, true)
 	if err != nil {
@@ -763,11 +816,13 @@ func (o *op) move(srcPath, dstPath string, operation policy.Operation, approvalI
 		return nil, err
 	}
 	o.ev.DestPath = dst.Path()
-	if dst.Exists() {
-		return nil, newErr(CodeAlreadyExists, "destination already exists; moves never overwrite")
-	}
-	if !dst.ParentExists() {
-		return nil, newErr(CodeNotFound, "destination parent directory does not exist")
+	if o.mayAttempt(operation, dst) {
+		if dst.Exists() {
+			return nil, newErr(CodeAlreadyExists, "destination already exists; moves never overwrite")
+		}
+		if !dst.ParentExists() {
+			return nil, newErr(CodeNotFound, "destination parent directory does not exist")
+		}
 	}
 	dd, err := o.authorize(operation, dst)
 	if err != nil {
@@ -790,14 +845,18 @@ func (o *op) move(srcPath, dstPath string, operation policy.Operation, approvalI
 		return nil, newErr(CodeInvalidArgument, "cannot move a directory into itself")
 	}
 	entries := 1
+	var tree []*pathsec.Resolved
 	if isDir {
 		ssc, err := openScope(src.Volume, src.Comps, sd.Depth)
 		if err != nil {
 			return nil, err
 		}
-		tree, err := o.collectTree(ssc, src, operation)
+		tree, err = o.collectTree(ssc, src, operation)
 		ssc.Close()
 		if err != nil {
+			return nil, err
+		}
+		if err := o.checkMovedTree(src, dst, tree, operation); err != nil {
 			return nil, err
 		}
 		entries += len(tree)
@@ -818,9 +877,19 @@ func (o *op) move(srcPath, dstPath string, operation policy.Operation, approvalI
 	if err := o.spend(true, changes...); err != nil { // before asking for an approval
 		return nil, err
 	}
-	if err := o.requireApproval(approvalNeeded(sd, triggers), string(operation), []string{src.Path(), dst.Path()},
-		map[string]string{"entries": strconv.Itoa(entries)}, approvalID); err != nil {
-		return nil, err
+	// Both sides may require an approval: the source loses the entry, the
+	// destination receives it.
+	needed := approvalNeeded(sd, triggers)
+	for _, t := range approvalNeeded(dd, triggers) {
+		if !slices.Contains(needed, t) {
+			needed = append(needed, t)
+		}
+	}
+	if len(needed) > 0 {
+		if err := o.requireApproval(needed, string(operation), []string{src.Path(), dst.Path()},
+			map[string]string{"entries": strconv.Itoa(entries), "fingerprint": fingerprint(src, tree)}, approvalID); err != nil {
+			return nil, err
+		}
 	}
 	// Operate inside the deepest common verified ancestor of both parents.
 	sp, dp := src.Comps[:len(src.Comps)-1], dst.Comps[:len(dst.Comps)-1]
@@ -942,9 +1011,11 @@ func (s *Service) Delete(ctx context.Context, c Caller, in DeleteInput) (out *De
 	if err := o.spend(true, change{d, len(tree) + 1}); err != nil { // before asking for an approval
 		return nil, err
 	}
-	if err := o.requireApproval(approvalNeeded(d, triggers), "delete", []string{res.Path()},
-		map[string]string{"recursive": strconv.FormatBool(in.Recursive), "entries": strconv.Itoa(len(tree) + 1)}, in.ApprovalID); err != nil {
-		return nil, err
+	if needed := approvalNeeded(d, triggers); len(needed) > 0 {
+		if err := o.requireApproval(needed, "delete", []string{res.Path()},
+			map[string]string{"recursive": strconv.FormatBool(in.Recursive), "entries": strconv.Itoa(len(tree) + 1), "fingerprint": fingerprint(res, tree)}, in.ApprovalID); err != nil {
+			return nil, err
+		}
 	}
 	if err := o.spend(false, change{d, len(tree) + 1}); err != nil {
 		return nil, err
