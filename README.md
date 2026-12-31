@@ -8,22 +8,31 @@
 [![M8ven Score](https://m8ven.ai/badge/mcp/mborchuk/ai-filesystem-access)](https://m8ven.ai/mcp/mborchuk/ai-filesystem-access?s=readme)
 [![Glama score](https://glama.ai/mcp/servers/mborchuk/ai-filesystem-access/badges/score.svg)](https://glama.ai/mcp/servers/mborchuk/ai-filesystem-access)
 
-Policy-controlled local filesystem access for AI assistants, over the Model
-Context Protocol (MCP). One filesystem engine, one authorization model, many
-AI clients — Claude Desktop, Claude Code, Kiro IDE/CLI, Codex and any other
-MCP client.
+**Let an AI assistant work in the folders you choose, without giving it your whole disk.**
+
+A local MCP server for Claude Desktop, Claude Code, Codex, Kiro and other MCP clients.
+You decide what each app may read or change, and everything else is refused.
 
 ![An AI assistant asks to read an invoice. The server refuses until the user answers "once" in a terminal, then the assistant reads the file and gives the total.](docs/demo/demo.gif)
 
 *Ask mode: the assistant needs a file that no rule covers, and you decide. It is off
 by default; turn it on per client with `ai-filesystem-access clients ask <id> on`.*
 
-It is **not** a thin wrapper around filesystem calls. Every request goes
-through a central, default-deny authorization engine with per-client,
-per-directory, per-operation rules, physical path resolution (no string-prefix
-checks), symlink/hard-link/TOCTOU protection, sensitive-file protection,
-out-of-band human approvals for destructive operations, and a structured
-audit log. It never executes code.
+- **Separate rules for each app.** For example, Claude can edit `~/Work` while Kiro only
+  reads one project.
+- **Secrets stay closed.** `.env` files, SSH keys, cloud credentials and browser data are
+  refused, even inside a folder you allowed, unless you allow them by name.
+- **Access that ends by itself.** Allow a folder for 30 minutes and, if you
+  like, for at most 20 changes.
+- **You can see what happened.** An audit log on your computer records what each app
+  read, changed and was refused, without file contents.
+
+It runs on macOS, Linux and Windows as one program, and never runs commands for the assistant.
+
+> [!IMPORTANT]
+> It controls access through MCP only. Claude Code, Codex and Kiro also have their own
+> file and shell tools, which you restrict in their settings. See
+> [Important limitation](#important-limitation).
 
 ## Quick start
 
@@ -68,6 +77,34 @@ ai-filesystem-access setup claude-desktop --apply      # backup + preview + conf
 ```
 
 Then ask the assistant to "call get_permissions" to see what it may do.
+
+## How it compares with the official filesystem server
+
+The [official filesystem server](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem)
+is a good choice if you need a few allowed folders and nothing more. Both servers limit
+access to the folders you choose, support read-only folders and refuse symlinks that lead
+outside them.
+
+| | ai-filesystem-access | Official server |
+|---|---|---|
+| Rules | One configuration with rules for each app and folder | Folders passed to each server you start |
+| Files with secrets | Refused by default, also inside allowed folders | No special handling described |
+| A file outside the allowed folders | Refused, or you are asked (ask mode) | Refused |
+| Access with a time or change limit | Yes | Not described |
+| Audit log | Yes | Not described |
+| Deleting | Asks before deleting a folder with its contents and before bulk changes; can ask for every delete | Asks before every delete |
+| Where you approve | In your terminal, outside the AI app | In the AI app, if it supports such questions |
+| Install | Homebrew, binary, Go or one-click file for Claude Desktop | npx or Docker |
+
+Based on the official server's README on 30 December 2026.
+
+## How it protects your files
+
+Every request goes through one default-deny authorization engine with rules per client,
+directory and operation. It checks the real path on disk instead of comparing text,
+defends against symlink, hard-link and file-swap (TOCTOU) attacks, and records the
+decision in a structured audit log. The threat model and the known limitations are in
+[SECURITY.md](SECURITY.md).
 
 ## Install in your AI client
 
