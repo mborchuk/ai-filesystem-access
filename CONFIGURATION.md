@@ -40,7 +40,7 @@ limits:                          # 0/omitted = default shown
   operation_timeout: 30s
 
 approvals:
-  required_for: [recursive_delete, bulk]   # delete | recursive_delete | overwrite | move | bulk
+  required_for: [recursive_delete, bulk]   # delete | recursive_delete | overwrite | move | bulk (see SECURITY.md)
   ttl: 30m                       # pending requests expire; approvals are usable for one ttl
   grant_ttl: 1h                  # how long approved temporary access lasts (at most 24h)
 

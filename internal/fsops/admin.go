@@ -122,8 +122,8 @@ type CheckAccessInput struct {
 // CheckAccessOutput is the output of check_access.
 type CheckAccessOutput struct {
 	Path              string         `json:"path"`
-	ResolvedPath      string         `json:"resolved_path"`
-	Exists            bool           `json:"exists"`
+	ResolvedPath      string         `json:"resolved_path,omitempty" jsonschema:"real path; left out when this client has no access to it"`
+	Exists            *bool          `json:"exists,omitempty" jsonschema:"left out when this client has no access to the path"`
 	Operation         string         `json:"operation,omitempty"`
 	Allowed           bool           `json:"allowed"`
 	Code              string         `json:"code"`
@@ -147,9 +147,13 @@ func (s *Service) CheckAccess(ctx context.Context, c Caller, in CheckAccessInput
 	if err != nil {
 		return nil, err
 	}
-	out = &CheckAccessOutput{Path: in.Path, ResolvedPath: res.Path(), Exists: res.Exists(), Operation: in.Operation, AllowedOperations: []string{}}
+	out = &CheckAccessOutput{Path: in.Path, Operation: in.Operation, AllowedOperations: []string{}}
 	for _, eo := range o.snap.EffectiveOps(res) {
 		out.AllowedOperations = append(out.AllowedOperations, string(eo))
+	}
+	if o.visible(res) {
+		exists := res.Exists()
+		out.ResolvedPath, out.Exists = res.Path(), &exists
 	}
 	if op == "" {
 		op = policy.OpRead

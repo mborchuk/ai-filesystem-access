@@ -97,9 +97,10 @@ client** that can only interact through MCP.
 ### Sensitive files
 - A built-in pattern list (see `internal/policy/sensitive.go`) covers `.ssh`,
   `.aws`, `.gnupg`, `.kube`, `.docker`, `.azure`, gcloud/gh config, `.env`,
-  `.env.*`, `*.env`, private keys (`id_*`, `*.pem`, `*.key`, `*.p12`, …),
-  credential files (`.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`,
-  `credentials*`, `*.tfstate`, …), password stores, browser profile databases
+  `.env.*`, `*.env`, `.envrc`, private keys (`id_rsa*`, `id_ed25519*`, `*.pem`,
+  `*.key`, `*.p12`, …), credential files (`.netrc`, `.npmrc`, `.pypirc`,
+  `.git-credentials`, `credentials` and `credentials.json`/`.csv`/`.yaml`/…,
+  `client_secret*.json`, `*.tfstate`, …), password stores, browser profile databases
   and OS credential stores. Patterns match path components
   case-insensitively, anywhere in the real path.
 - Leaf exceptions: `.env.example`, `.env.sample`, `.env.template`,
@@ -110,7 +111,8 @@ client** that can only interact through MCP.
   Wildcard grants (`*`) are ignored.
 - Sensitive content cannot be laundered: copying, moving or renaming a
   sensitive file is only allowed to a destination covered by the same pattern
-  and explicitly granted there.
+  and explicitly granted there. When a directory is moved or renamed, this is
+  checked for every entry inside it.
 - Content search skips sensitive files; listings mark them `restricted`.
 
 ### Hard boundaries
@@ -129,16 +131,24 @@ client** that can only interact through MCP.
   locations, sensitive files or protected locations are refused as a whole.
   The configured rule directories themselves cannot be deleted or moved.
 - Approval triggers (`delete`, `recursive_delete`, `overwrite`, `move`,
-  `bulk`) can be required globally, per client and per rule.
+  `bulk`) can be required globally, per client and per rule. A move needs the
+  approvals of both the source's and the destination's rule. `overwrite` covers
+  `write_file` and `copy_file`; `edit_file` never asks, although an edit can
+  replace all the text of a file. A client that may delete can also delete a file
+  and create it again: add `delete` if every replacement must be approved.
 
 ### Approvals
 - The AI can only create a pending request. The human approves it with
   `ai-filesystem-access approvals approve <id>`, which **requires an interactive
   terminal** and an explicit `yes`; there is no bypass flag.
 - An approval is bound (SHA-256) to the client, operation, resolved paths and
-  parameters (e.g. content hash, entry count), expires after `approvals.ttl`,
+  parameters, expires after `approvals.ttl`,
   and is consumed atomically exactly once. AI-supplied strings such as
   "yes"/"approved" or fabricated ids are rejected (tested).
+- The parameters pin what you approve: the hash of the new content for
+  `write_file` and `copy_file`, and for deletes and moves a fingerprint of every
+  entry (path, type, size, modification time). If any of it changes after you
+  approve, the approval no longer works and the client has to ask again.
 - The approval store is inside a hard boundary.
 - **Ask mode** (`ask_for_access`, off by default) turns "no rule covers this
   path" into a request. Approved access is a grant for one client, one real path
@@ -155,9 +165,16 @@ client** that can only interact through MCP.
 - There is no tool that executes programs, shells, scripts or subprocesses,
   and `chmod` is not exposed. `execute` is not an operation in the model.
 
+### Existence of files
+- Answers about a path the client has no access to do not say whether something
+  exists there: the denial is the same as for a missing path, and `check_access`
+  leaves out `exists` and `resolved_path`. Ask mode is an exception, see the known
+  limitations.
+
 ### Resource limits
 - Read/write/hash/search-file size limits, multi-read count, list/search
-  result limits, depth and visited-entry limits, a per-request timeout, and
+  result limits, depth and visited-entry limits, a per-request timeout (also
+  checked for each entry of a search), glob matching in polynomial time, and
   RE2 regular expressions (linear time, no catastrophic backtracking).
 - FIFOs, sockets and devices are refused before opening; reads open with
   `O_NONBLOCK` so a FIFO swapped in after validation cannot hang the server.
@@ -249,6 +266,11 @@ client** that can only interact through MCP.
     whole file. The count applies to that temporary access only: a permanent rule for the
     path has no such limit.
 
+13. **Ask mode shows whether a path exists.** With `ask_for_access`, a client gets
+    `NOT_FOUND` for a missing path and an approval request for an existing one, so
+    that you are not asked about files that do not exist. Paths under `deny` rules,
+    sensitive files and protected locations are not revealed this way.
+
 ## Security testing
 
 `make test` runs `tests/security` (traversal, prefix confusion, encoded and
@@ -257,4 +279,6 @@ policy, hard links, special files, sensitive files and laundering, hard
 boundaries, unauthorized copy/move, recursive and bulk delete safeguards,
 approval forgery/reuse/mismatch, ask-mode grants (scope, expiry, swapped paths, single use), concurrent modification, limits, audit
 content) and `internal/fsops/toctou_test.go` (deterministic race
-simulation). All tests use temporary directories with synthetic files.
+simulation). `tests/security/fuzz_test.go` turns random input into paths and calls
+of every file operation and checks that nothing outside the rules is read or changed:
+`go test ./tests/security -run '^$' -fuzz FuzzEscape -fuzztime 1m`. All tests use temporary directories with synthetic files.

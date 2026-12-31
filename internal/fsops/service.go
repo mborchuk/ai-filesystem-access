@@ -15,6 +15,8 @@ package fsops
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -272,12 +274,35 @@ func (o *op) resolve(input string, noFollowFinal bool) (*pathsec.Resolved, error
 	}
 	res, err := pathsec.Resolve(input, pathsec.Options{Base: o.snap.BaseDirectory(), NoFollowFinal: noFollowFinal, MaxPathLength: o.cfg.Limits.MaxPathLength})
 	if err != nil {
+		var pe *pathsec.Error
+		if errors.As(err, &pe) && pe.At != nil && !o.visible(pe.At) {
+			// The error would reveal that something exists there. Answer as for
+			// a path that does not exist.
+			return nil, o.denied(o.snap.Decide(policy.OpMetadata, pe.At))
+		}
 		return nil, err
 	}
 	if o.ev.ResolvedPath == "" {
 		o.ev.ResolvedPath = res.Path()
 	}
 	return res, nil
+}
+
+// visible reports whether the client may know that res exists.
+func (o *op) visible(res *pathsec.Resolved) bool {
+	return len(o.snap.EffectiveOps(res)) > 0 || o.mayAttempt(policy.OpMetadata, res)
+}
+
+// mayAttempt reports whether operation on res is allowed or the user could be
+// asked to allow it. Unlike authorize, it uses up nothing and asks nobody.
+// Callers check it before an error that reveals whether res exists.
+func (o *op) mayAttempt(operation policy.Operation, res *pathsec.Resolved) bool {
+	d := o.snap.Decide(operation, res)
+	if d.Allowed {
+		return true
+	}
+	a, _ := o.snap.AskFor(operation, res, d)
+	return a != nil
 }
 
 // authorize checks op on res; on denial returns a structured error.
@@ -444,6 +469,22 @@ func (o *op) requireApproval(triggers []string, operation string, paths []string
 		return newErr(CodeApprovalInvalid, "approval %q cannot be used: %v", approvalID, err)
 	}
 	return nil
+}
+
+// fingerprint identifies the entries that an approval is about: their paths
+// below root, types, sizes and modification times. Without it, a client could
+// put other files in place of the ones the user approved.
+func fingerprint(root *pathsec.Resolved, tree []*pathsec.Resolved) string {
+	h := sha256.New()
+	for _, r := range append([]*pathsec.Resolved{root}, tree...) {
+		fi := r.Info()
+		fmt.Fprintf(h, "%q %v", r.Path(), fi.Mode().Type())
+		if !fi.IsDir() { // creating a file elsewhere in it changes a directory's own time
+			fmt.Fprintf(h, " %d %d", fi.Size(), fi.ModTime().UnixNano())
+		}
+		h.Write([]byte{'\n'})
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // ctxErr returns a timeout error if the request context is done.
