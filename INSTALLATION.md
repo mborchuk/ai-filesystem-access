@@ -54,7 +54,7 @@ attestation for each archive.
 **macOS and Linux:**
 
 ```bash
-VERSION=0.6.0
+VERSION=0.6.2
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')                     # darwin or linux
 ARCH=$(uname -m); case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64|arm64) ARCH=arm64 ;; esac
 NAME=ai-filesystem-access_${VERSION}_${OS}_${ARCH}
@@ -71,7 +71,7 @@ ai-filesystem-access version
 **Windows (PowerShell):**
 
 ```powershell
-$Version = "0.6.0"
+$Version = "0.6.2"
 $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
 $Name = "ai-filesystem-access_${Version}_windows_${Arch}"
 $Base = "https://github.com/mborchuk/ai-filesystem-access/releases/download/v$Version"

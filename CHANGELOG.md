@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 — 2026-12-31
 
-Security fixes. None of the problems let a client read or change files outside its
+Security fixes; please update. There is no 0.6.1. None of the problems let a client read or change files outside its
 rules. They were found in a review of the project, not reported as used by anyone.
 
 - **Approvals are bound to what you approved.** After you approved a copy over an
